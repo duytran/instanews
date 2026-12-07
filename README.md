@@ -1,0 +1,64 @@
+# InstaNews – morning security brief
+
+A $0 Cloudflare app that collects security news every morning, has AI summarize it,
+flags anything that touches **your** stack, and shows it in a mobile PWA (optionally
+also sends it to Telegram).
+
+```
+22:00–22:55 UTC  cron, every 5 min: fetch 1 source → store in D1 → AI summarize new items
+23:00 UTC        cron: AI writes the brief (ACT NOW / WORTH KNOWING) → optional Telegram
+                 (23:00 UTC = 06:00 in UTC+7)
+anytime          PWA reads /api/digest and /api/items; refresh button runs all steps now
+```
+
+**Why it isn't blocked:** it reads the sites' **RSS feeds** (made for machines) and the CISA
+Known Exploited Vulnerabilities list. It never scrapes article pages.
+
+**Why it stays free:** Workers free plan (100k requests/day, 10 ms CPU per run), D1 free (5 GB),
+Workers AI free (10,000 neurons/day; one day here uses roughly 200–500). The morning job is split into
+one source per run so each run stays tiny.
+
+## Deploy (about 5 minutes)
+
+```bash
+npm install
+npx wrangler login                      # once
+npx wrangler d1 create instanews        # copy the database_id into wrangler.jsonc
+npm run db:init                         # create tables in the remote D1
+npx wrangler secret put ADMIN_TOKEN     # any long random string; protects the refresh button
+npm run deploy
+```
+
+Open the `https://instanews.<you>.workers.dev` URL on your phone → browser menu →
+**Add to Home Screen**. Tap the ⟳ button once (it asks for ADMIN_TOKEN) to fill it right away.
+
+## Customize
+
+All in `wrangler.jsonc` → `vars` (redeploy after editing):
+
+| var | what |
+|---|---|
+| `WATCH_KEYWORDS` | your stack, e.g. `wordpress,nginx,php,laravel`. Matches get a ⚑ flag, are listed first, and drive "ACT NOW". |
+| `TZ_OFFSET_HOURS` | your UTC offset, used for the day label |
+| `AI_MODEL` | any Workers AI text model |
+| `SUMMARIES_PER_RUN` | cap on AI work per run |
+
+- **Sources:** edit `FEEDS` in `src/feeds.js`. Anything with an RSS/Atom feed works.
+- **Time:** edit `triggers.crons` (UTC). If you change `"0 23 * * *"`, change the same string in
+  `scheduled()` in `src/index.js`.
+
+## Telegram (optional, free push to your phone)
+
+1. In Telegram, message **@BotFather** → `/newbot` → copy the token.
+2. Send any message to your new bot, then open
+   `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id`.
+3. `npx wrangler secret put TELEGRAM_BOT_TOKEN` and `npx wrangler secret put TELEGRAM_CHAT_ID`.
+4. Set `APP_URL` in `wrangler.jsonc` to your workers.dev URL so the message links back.
+
+## Local dev
+
+```bash
+cp .dev.vars.example .dev.vars && npm run db:init:local
+npm run dev          # http://localhost:8787 (Workers AI calls go to your account)
+npm test             # parser tests
+```

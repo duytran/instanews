@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>InstaNews</title>
+  <meta name="description" content="Morning security news brief">
+  <meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="/icon.svg" alt="" width="28" height="28">
+      <div>
+        <h1>InstaNews</h1>
+        <p id="subtitle">Security brief</p>
+      </div>
+    </div>
+    <div class="actions">
+      <select id="day" aria-label="Choose day"></select>
+      <button id="refresh" class="icon-btn" aria-label="Fetch news now" title="Fetch news now">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="brief" aria-selected="true">Brief</button>
+    <button role="tab" data-tab="news" aria-selected="false">All news <span id="count" class="pill"></span></button>
+  </nav>
+
+  <div id="progress" class="progress" hidden><div></div><span></span></div>
+
+  <main>
+    <section id="brief" class="panel"></section>
+    <section id="news" class="panel" hidden>
+      <div class="filters" role="group" aria-label="Filter">
+        <button data-f="all" aria-pressed="true">All</button>
+        <button data-f="watch" aria-pressed="false">My stack</button>
+        <button data-f="urgent" aria-pressed="false">Critical / High</button>
+        <button data-f="kev" aria-pressed="false">Exploited CVEs</button>
+      </div>
+      <ul id="list" class="list"></ul>
+    </section>
+  </main>
+
+  <footer id="status" class="status"></footer>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
