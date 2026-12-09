@@ -1,6 +1,8 @@
 import { CISA_KEV_URL, fetchText, fetchHead, parseFeed, parseKev } from './feeds.js';
 import { summarizeBatch, writeDigest } from './ai.js';
 import { SOURCES, DIGEST_STEP } from './sources.js';
+import { compileWatch, validateEntries } from './watch.js';
+import { loadWatch, saveWatch, rematchRecent } from './watch-store.js';
 import { citationsToUrls } from '../public/brief.js';
 
 // One "source" is collected per step so each Worker run stays tiny
@@ -20,18 +22,6 @@ function localDay(env, ms = Date.now()) {
   return new Date(ms + off).toISOString().slice(0, 10);
 }
 
-function watchList(env) {
-  return String(env.WATCH_KEYWORDS || '').split(',').map((s) => s.trim()).filter(Boolean);
-}
-
-export function matchWatch(keywords, text) {
-  const hits = keywords.filter((k) => {
-    const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`, 'i').test(text);
-  });
-  return hits.length ? hits.join(',') : null;
-}
-
 // ---- pipeline ---------------------------------------------------------------
 
 async function collect(env, index) {
@@ -45,7 +35,7 @@ async function collect(env, index) {
       .filter((it) => !it.published || it.published >= since)
       .slice(0, 30);
   }
-  const keywords = watchList(env);
+  const match = compileWatch(await loadWatch(env));
   const now = new Date().toISOString();
   if (items.length) {
     const stmt = env.DB.prepare(
@@ -53,7 +43,7 @@ async function collect(env, index) {
        VALUES (?, ?, ?, ?, ?, ?, ?)`);
     await env.DB.batch(items.map((it) =>
       stmt.bind(it.url, it.title, it.source, it.published, now, it.raw,
-        matchWatch(keywords, `${it.title} ${it.raw}`))));
+        match(`${it.title} ${it.raw}`))));
   }
   return items.length;
 }
@@ -82,7 +72,7 @@ async function buildDigest(env) {
   results.sort((a, b) =>
     (b.watch_hit ? 1 : 0) - (a.watch_hit ? 1 : 0) || SEV_RANK[a.severity] - SEV_RANK[b.severity]);
   const body = results.length
-    ? await writeDigest(env, results, env.WATCH_KEYWORDS)
+    ? await writeDigest(env, results, (await loadWatch(env)).map((e) => e.name).join(', '))
     : 'ACT NOW:\nNothing urgent.\nWORTH KNOWING:\n- No new stories in the last 24 hours.';
   await env.DB.batch([
     env.DB.prepare(
@@ -143,7 +133,7 @@ async function api(req, env, url) {
       : await env.DB.prepare('SELECT * FROM digests ORDER BY day DESC LIMIT 1').first();
     const { results: days } = await env.DB.prepare(
       'SELECT day, item_count FROM digests ORDER BY day DESC LIMIT 14').all();
-    return json({ digest: row, days, watch: watchList(env) });
+    return json({ digest: row, days, watch: (await loadWatch(env)).map((e) => e.name) });
   }
 
   if (p === '/api/items') {
@@ -163,6 +153,21 @@ async function api(req, env, url) {
        WHERE COALESCE(published, fetched_at) BETWEEN ? AND ?
        ORDER BY COALESCE(published, fetched_at) DESC LIMIT 200`).bind(from, to).all();
     return json({ items: results });
+  }
+
+  if (p === '/api/watch') {
+    if (req.method === 'GET') return json({ entries: await loadWatch(env) });
+    if (req.method === 'PUT') {
+      if (!authorized(req, env)) return json({ error: 'unauthorized' }, 401);
+      let body;
+      try { body = await req.json(); } catch { return json({ error: 'invalid JSON' }, 400); }
+      const checked = validateEntries(body?.entries);
+      if (!checked.ok) return json({ error: checked.error }, 400);
+      await saveWatch(env, checked.entries);
+      const rematched = await rematchRecent(env, checked.entries);
+      return json({ entries: await loadWatch(env), rematched });
+    }
+    return json({ error: 'method not allowed' }, 405);
   }
 
   if (p === '/api/run' && req.method === 'POST') {
