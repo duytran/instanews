@@ -16,4 +16,4 @@ Spec: `docs/specs/2026-12-09-tappable-brief-design.md`. Plan: `docs/plans/2026-1
 - [ ] The Telegram message has the Article URL on each cited line and no `(#…)` markers
 - [ ] Unit tests cover citation parsing, dropping invented ids, the fallback, and marker-to-URL conversion; a Worker-level test covers the stored Brief and the returned Article URLs
 - [ ] One manual browser pass: a linked bullet, an unlinked bullet, and an old-style Brief
-- [ ] Tickets 1 to 4's work stays inside the free plan: no extra AI calls or page fetches
+- [ ] The change stays inside the free plan: no extra AI calls and no article-page fetches
