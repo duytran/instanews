@@ -19,3 +19,10 @@ CREATE TABLE IF NOT EXISTS digests (
   item_count INTEGER NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS watch_entries (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  name     TEXT NOT NULL,        -- shown on chips; this is what items.watch_hit stores
+  aliases  TEXT NOT NULL,        -- comma separated match phrases (whole word, case-insensitive)
+  position INTEGER NOT NULL      -- display order
+);

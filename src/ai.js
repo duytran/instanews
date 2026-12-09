@@ -1,3 +1,5 @@
+import { keepKnownCitations } from '../public/brief.js';
+
 // Workers AI helpers. Articles are summarized in small batches (one AI call per
 // batch) to stay well inside the free tier's daily neuron and subrequest limits.
 
@@ -31,8 +33,10 @@ export function extractJsonArray(text) {
 }
 
 // Small models like to copy the input labels; strip them for a clean brief.
+// A trailing "(#id)" citation is kept on purpose: the app turns it into a link.
 export function cleanDigest(text) {
   return text.split('\n').map((l) => l
+    .replace(/^(\s*[-*•]\s*)#\d+\s+/, '$1')
     .replace(/^(\s*[-*•]\s*)((\[[^\]]*\]|\*\*)\s*)+/, '$1')
     .replace(/\s\((The Hacker News|BleepingComputer|Krebs on Security|SecurityWeek|Dark Reading|The Record|Cloudflare Blog|CISA KEV)\)(:?)/, '$2'))
     .join('\n').trim();
@@ -83,26 +87,31 @@ export async function summarizeBatch(env, items) {
   });
 }
 
-/** Writes the morning brief from already-summarized items. */
+/** Writes the morning brief from already-summarized items (each needs an id). */
 export async function writeDigest(env, items, watchKeywords) {
-  const lines = items.slice(0, 45).map((it) =>
-    `- [${it.severity}]${it.watch_hit ? ` [WATCH: ${it.watch_hit}]` : ''} ${it.title} (${it.source}): ${it.summary}`);
+  const shown = items.slice(0, 45);
+  const lines = shown.map((it) =>
+    `- #${it.id} [${it.severity}]${it.watch_hit ? ` [WATCH: ${it.watch_hit}]` : ''} ${it.title} (${it.source}): ${it.summary}`);
   const system =
     'You write a short morning security brief for a website owner who reads it on a phone. ' +
     `Their stack/watch list: ${watchKeywords || 'general web'}. ` +
     'Format exactly:\n' +
     'ACT NOW: 0-4 bullet points of things they should patch or check today (items marked WATCH or critical first). Write "Nothing urgent." if none.\n' +
     'WORTH KNOWING: 3-6 bullet points of the other important stories.\n' +
-    'Each bullet one line, start with "- ", plain sentence. Do NOT copy the [severity] or [WATCH] labels or the source name. ' +
+    'Each bullet one line, start with "- ", plain sentence. ' +
+    'End every bullet with the id of the article it is about, written like (#12), exactly one id per bullet. ' +
+    'Do NOT copy the [severity] or [WATCH] labels or the source name. ' +
     'No intro, no outro, no markdown headings other than those two labels.';
   try {
     const text = await chat(env, system, lines.join('\n'), 700);
-    if (text && text.length > 40) return cleanDigest(text);
+    if (text && text.length > 40) {
+      return keepKnownCitations(cleanDigest(text), new Set(shown.map((it) => it.id)));
+    }
   } catch (e) {
     console.log('AI digest failed:', e.message);
   }
-  // Fallback: no AI, still useful.
+  // Fallback: no AI, still useful. Every bullet cites its own article.
   const top = items.filter((i) => i.watch_hit || ['critical', 'high'].includes(i.severity)).slice(0, 4);
-  return 'ACT NOW:\n' + (top.length ? top.map((i) => `- ${i.title}`).join('\n') : 'Nothing urgent.') +
-    '\nWORTH KNOWING:\n' + items.filter((i) => !top.includes(i)).slice(0, 6).map((i) => `- ${i.title}`).join('\n');
+  return 'ACT NOW:\n' + (top.length ? top.map((i) => `- ${i.title} (#${i.id})`).join('\n') : 'Nothing urgent.') +
+    '\nWORTH KNOWING:\n' + items.filter((i) => !top.includes(i)).slice(0, 6).map((i) => `- ${i.title} (#${i.id})`).join('\n');
 }
