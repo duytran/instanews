@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compileWatch, matchWatch, entriesFromKeywords, validateEntries } from '../src/watch.js';
+import { compileWatch, matchWatch, entriesFromKeywords, validateEntries } from '../src/watch.ts';
 
 const stack = [
   { name: 'PHP', aliases: ['php'] },
@@ -56,7 +56,10 @@ test('validateEntries accepts arrays and comma strings and defaults aliases to t
 });
 
 test('validateEntries enforces the limits', () => {
-  const err = (input) => validateEntries(input).error;
+  const err = (input: unknown): string | undefined => {
+    const r = validateEntries(input);
+    return r.ok ? undefined : r.error;
+  };
   assert.equal(err([]), 'add at least one entry');
   assert.equal(err('x'), 'add at least one entry');
   assert.equal(err(Array.from({ length: 31 }, (_, i) => ({ name: `n${i}` }))), 'at most 30 entries');

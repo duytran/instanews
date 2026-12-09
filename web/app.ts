@@ -1,4 +1,5 @@
 import { parseBrief, citationsToUrls } from '../shared/brief.ts';
+import { errorMessage } from '../shared/util.ts';
 
 // ---- API shapes (ticket #12 moves these to shared code) ---------------------------
 
@@ -63,8 +64,6 @@ async function getJSON<T>(url: string): Promise<T> {
   if (!r.ok) throw new Error(`${r.status}`);
   return (await r.json()) as T;
 }
-
-const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 function ago(iso: string | null): string {
   if (!iso) return '';

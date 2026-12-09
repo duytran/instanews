@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseFeed, parseKev, stripHtml } from '../src/feeds.js';
+import { parseFeed, parseKev, stripHtml } from '../src/feeds.ts';
 
 test('parses RSS items', () => {
   const xml = `<rss><channel><item><title><![CDATA[Big &amp; bad bug]]></title>
@@ -38,11 +38,11 @@ test('stripHtml handles double-encoded entities', () => {
   assert.equal(stripHtml('&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; &#8217;'), 'x ’');
 });
 
-import { extractJsonArray, cleanDigest } from '../src/ai.js';
+import { extractJsonArray, cleanDigest } from '../src/ai.ts';
 
 test('salvages objects from broken AI JSON', () => {
   const txt = '[\n {"i":0,"summary":"a","tags":["x"]},\n {"i":1,"summary":"b "bad" quote"},\n {"i":2,"summary":"c"}';
-  assert.deepEqual(extractJsonArray(txt).map((o) => o.i), [0, 2]);
+  assert.deepEqual((extractJsonArray(txt) ?? []).map((o) => (o as { i: number }).i), [0, 2]);
 });
 
 test('cleans copied labels from the brief', () => {
