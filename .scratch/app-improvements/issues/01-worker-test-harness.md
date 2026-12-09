@@ -6,11 +6,15 @@ Reference: `docs/plans/2026-12-09-tappable-brief.md` (Task 3 builds the helper; 
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A test can build a fake Worker environment with a real database that has the project's schema applied, scripted AI replies, and the usual variables and admin token
-- [ ] A test can run the Brief step and see the stored Brief and the returned result
-- [ ] A test can call the read API for the latest Brief through the Worker's entry point
-- [ ] The step number that writes the Brief is available to tests without hard-coding the number of sources
-- [ ] `npm test` runs all tests with no SQLite experimental warning, and all earlier tests still pass
-- [ ] The Node version requirement is recorded in the project's package settings
+- [x] A test can build a fake Worker environment with a real database that has the project's schema applied, scripted AI replies, and the usual variables and admin token
+- [x] A test can run the Brief step and see the stored Brief and the returned result
+- [x] A test can call the read API for the latest Brief through the Worker's entry point
+- [x] The step number that writes the Brief is available to tests without hard-coding the number of sources
+- [x] `npm test` runs all tests with no SQLite experimental warning, and all earlier tests still pass
+- [x] The Node version requirement is recorded in the project's package settings
+
+## Answer
+
+Added `test/helpers/env.js` (`makeEnv`, real SQLite via `node:sqlite` with `schema.sql` applied, scripted AI, admin token) and `test/worker.test.js` (Brief step stores a Brief, empty-day Brief, `/api/digest` read, 401 on `/api/run` without a token). `DIGEST_STEP` is exported from the Worker; `package.json` has the Node >=22.13 engine and the test script silences the SQLite experimental warning. 11 of 11 tests pass.

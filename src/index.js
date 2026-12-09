@@ -4,7 +4,7 @@ import { summarizeBatch, writeDigest } from './ai.js';
 // One "source" is collected per step so each Worker run stays tiny
 // (the free plan allows 10 ms CPU per run; network waiting doesn't count).
 const SOURCES = [...FEEDS, { name: 'CISA KEV', kev: true }];
-const DIGEST_STEP = SOURCES.length;
+export const DIGEST_STEP = SOURCES.length;
 const AI_BATCH = 6;
 const KEEP_DAYS = 30;
 const SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
