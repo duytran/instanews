@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFeed, parseKev, stripHtml } from '../src/feeds.js';
-import { matchWatch } from '../src/index.js';
 
 test('parses RSS items', () => {
   const xml = `<rss><channel><item><title><![CDATA[Big &amp; bad bug]]></title>
@@ -33,13 +32,6 @@ test('parses truncated KEV json', () => {
   assert.equal(out.length, 1);
   assert.match(out[0].title, /CVE-2026-1/);
   assert.match(out[0].raw, /ransomware/);
-});
-
-test('watch keywords match whole words only', () => {
-  const kw = ['php', 'node.js', 'npm'];
-  assert.equal(matchWatch(kw, 'New PHP 8 flaw'), 'php');
-  assert.equal(matchWatch(kw, 'phishing wave'), null);
-  assert.equal(matchWatch(kw, 'Node.js and npm worm'), 'node.js,npm');
 });
 
 test('stripHtml handles double-encoded entities', () => {

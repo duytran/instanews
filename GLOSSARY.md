@@ -34,7 +34,8 @@ How urgent an Article is for a typical website owner: critical, high, medium, lo
 _Avoid_: priority, risk score
 
 **Watch list**:
-The owner's chosen keywords naming the software their site runs on.
+The owner's chosen entries naming the software their site runs on. Each entry has a name and one or more
+match phrases (aliases), and the owner edits the list in the app.
 _Avoid_: stack, filter, interests
 
 **Watch match**:
