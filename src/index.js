@@ -1,6 +1,7 @@
 import { CISA_KEV_URL, fetchText, fetchHead, parseFeed, parseKev } from './feeds.js';
 import { summarizeBatch, writeDigest } from './ai.js';
 import { SOURCES, DIGEST_STEP } from './sources.js';
+import { citationsToUrls } from '../public/brief.js';
 
 // One "source" is collected per step so each Worker run stays tiny
 // (the free plan allows 10 ms CPU per run; network waiting doesn't count).
@@ -76,7 +77,7 @@ async function buildDigest(env) {
   const day = localDay(env);
   const since = new Date(Date.now() - 30 * 3600e3).toISOString();
   const { results } = await env.DB.prepare(
-    `SELECT title, source, summary, severity, watch_hit FROM items
+    `SELECT id, url, title, source, summary, severity, watch_hit FROM items
      WHERE summary IS NOT NULL AND COALESCE(published, fetched_at) >= ?`).bind(since).all();
   results.sort((a, b) =>
     (b.watch_hit ? 1 : 0) - (a.watch_hit ? 1 : 0) || SEV_RANK[a.severity] - SEV_RANK[b.severity]);
@@ -91,13 +92,17 @@ async function buildDigest(env) {
     env.DB.prepare('DELETE FROM items WHERE fetched_at < ?')
       .bind(new Date(Date.now() - KEEP_DAYS * 864e5).toISOString()),
   ]);
-  return { day, body, count: results.length };
+  return { day, body, count: results.length, urls: new Map(results.map((r) => [r.id, r.url])) };
+}
+
+export function telegramText(digest, appUrl) {
+  return (`🛡 Morning security brief – ${digest.day} (${digest.count} stories)\n\n` +
+    citationsToUrls(digest.body, digest.urls) + (appUrl ? `\n\n${appUrl}` : '')).slice(0, 4000);
 }
 
 async function notifyTelegram(env, digest) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
-  const text = (`🛡 Morning security brief – ${digest.day} (${digest.count} stories)\n\n` +
-    digest.body + (env.APP_URL ? `\n\n${env.APP_URL}` : '')).slice(0, 4000);
+  const text = telegramText(digest, env.APP_URL);
   const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

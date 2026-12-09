@@ -1,6 +1,6 @@
 // App shell: cache-first. API: network-first, fall back to last saved copy (offline reading).
-const CACHE = 'instanews-v1';
-const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/icon.svg', '/manifest.webmanifest'];
+const CACHE = 'instanews-v2';
+const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/brief.js', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

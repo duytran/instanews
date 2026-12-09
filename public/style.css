@@ -99,3 +99,6 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 16px 24px; }
 .share { margin-left: auto; background: none; border: 0; color: var(--accent); font-size: 13px; cursor: pointer; padding: 2px 4px; font-weight: 600; }
 
 .status { text-align: center; font-size: 12px; color: var(--muted); padding: 0 16px 24px; }
+.cite-link { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.cite-link:active { opacity: .6; }
+.cite { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }

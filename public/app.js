@@ -1,3 +1,5 @@
+import { parseBrief, citationsToUrls } from '/brief.js';
+
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,25 +42,6 @@ function status(msg) { $('#status').textContent = msg; }
 
 // ---- Brief ------------------------------------------------------------------
 
-function parseBrief(body) {
-  const sections = [];
-  let cur = null;
-  for (let line of body.replace(/\*\*/g, '').split('\n')) {
-    line = line.trim();
-    if (!line) continue;
-    const head = line.match(/^#*\s*(ACT NOW|WORTH KNOWING)\s*:?\s*(.*)$/i);
-    if (head) {
-      cur = { title: head[1].toUpperCase(), lines: [] };
-      sections.push(cur);
-      if (head[2]) cur.lines.push(head[2]);
-      continue;
-    }
-    if (!cur) { cur = { title: 'BRIEF', lines: [] }; sections.push(cur); }
-    cur.lines.push(line.replace(/^[-*•]\s*/, '').replace(/^(\[[^\]]*\]\s*)+/, ''));
-  }
-  return sections;
-}
-
 function renderBrief() {
   const el = $('#brief');
   const d = state.digest;
@@ -68,17 +51,28 @@ function renderBrief() {
     $('#first-run').onclick = runAll;
     return;
   }
+  const byId = new Map(state.items.map((it) => [it.id, it]));
+  const bullet = (l) => {
+    const it = l.id === null ? null : byId.get(l.id);
+    if (!it) return `<li>${esc(l.text)}</li>`;
+    const sev = it.severity ? `<span class="chip sev-${esc(it.severity)}">${esc(it.severity)}</span> ` : '';
+    return `<li><a class="cite-link" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(l.text)}</a>
+      <span class="cite">${sev}${esc(it.source)}</span></li>`;
+  };
   const sections = parseBrief(d.body);
   el.innerHTML = `<p class="meta">${esc(d.day)} · ${d.item_count} stories · updated ${esc(ago(d.created_at))}
       <button class="share" id="share-brief">Share</button></p>` +
     sections.map((s) => {
-      const calm = s.title === 'ACT NOW' && s.lines.length === 1 && /nothing urgent/i.test(s.lines[0]);
+      const calm = s.title === 'ACT NOW' && s.lines.length === 1 && /nothing urgent/i.test(s.lines[0].text);
       const cls = s.title === 'ACT NOW' ? (calm ? 'act calm' : 'act') : 'know';
       const body = calm ? `<p style="margin:0">Nothing urgent today.</p>`
-        : `<ul>${s.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
+        : `<ul>${s.lines.map(bullet).join('')}</ul>`;
       return `<div class="card brief ${cls}"><h2>${esc(s.title)}</h2>${body}</div>`;
     }).join('');
-  $('#share-brief').onclick = () => share(`Security brief ${d.day}`, d.body, location.origin);
+  $('#share-brief').onclick = () => share(
+    `Security brief ${d.day}`,
+    citationsToUrls(d.body, new Map(state.items.map((it) => [it.id, it.url]))),
+    location.origin);
 }
 
 // ---- News list ----------------------------------------------------------------
