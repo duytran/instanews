@@ -3,7 +3,7 @@ import { summarizeBatch, writeDigest } from './ai.js';
 import { SOURCES, DIGEST_STEP } from './sources.js';
 import { compileWatch, validateEntries } from './watch.js';
 import { loadWatch, saveWatch, rematchRecent } from './watch-store.js';
-import { citationsToUrls } from '../public/brief.js';
+import { citationsToUrls } from '../shared/brief.ts';
 
 // One "source" is collected per step so each Worker run stays tiny
 // (the free plan allows 10 ms CPU per run; network waiting doesn't count).

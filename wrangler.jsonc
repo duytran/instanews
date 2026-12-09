@@ -4,6 +4,10 @@
   "main": "src/index.js",
   "compatibility_date": "2025-11-01",
 
+  // The PWA is built from web/ and shared/ (TypeScript) into public/ by esbuild. Wrangler runs this
+  // before `dev` and `deploy`, and again whenever those folders change while `dev` is running.
+  "build": { "command": "node scripts/build.mjs", "watch_dir": ["web", "shared"] },
+
   // The PWA (public/) is served by the same Worker – free, one deploy.
   "assets": { "directory": "./public", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
 

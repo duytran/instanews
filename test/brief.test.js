@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitCitation, keepKnownCitations, citationsToUrls, parseBrief } from '../public/brief.js';
+import { splitCitation, keepKnownCitations, citationsToUrls, parseBrief } from '../shared/brief.ts';
 
 test('splitCitation separates the text from the first citation', () => {
   assert.deepEqual(splitCitation('Patch Apache now (#12)'), { text: 'Patch Apache now', id: 12 });

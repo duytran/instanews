@@ -1,4 +1,4 @@
-import { keepKnownCitations } from '../public/brief.js';
+import { keepKnownCitations } from '../shared/brief.ts';
 
 // Workers AI helpers. Articles are summarized in small batches (one AI call per
 // batch) to stay well inside the free tier's daily neuron and subrequest limits.

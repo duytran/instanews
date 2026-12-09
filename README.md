@@ -77,5 +77,11 @@ your admin token the first time; stories from the last 3 days are re-checked rig
 ```bash
 cp .dev.vars.example .dev.vars && npm run db:init:local
 npm run dev          # http://localhost:8787 (Workers AI calls go to your account)
-npm test             # parser tests
+npm test             # tests
+npm run typecheck    # strict TypeScript check of the app
 ```
+
+The app is written in TypeScript in `web/` and `shared/` and bundled by esbuild into `public/app.js`
+and `public/sw.js` (not committed). `npm run dev` and `npm run deploy` both build it for you, and
+`npm run dev` rebuilds it when you edit those folders. `npm run build` builds it on its own, and
+`npm run deploy` refuses to deploy while `npm run typecheck` fails.
