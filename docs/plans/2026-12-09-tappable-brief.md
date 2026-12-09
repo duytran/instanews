@@ -30,7 +30,7 @@ Spec: `docs/specs/2026-12-09-tappable-brief-design.md`
 - Create `test/helpers/env.js` — fake Worker env backed by real SQLite (`node:sqlite`, the engine D1 uses).
 - Create `test/brief-pipeline.test.js` — runs the Brief step end to end against the fake env.
 - Modify `src/ai.js` — `cleanDigest`, `writeDigest`.
-- Modify `src/index.js` — `buildDigest` returns Article urls; `telegramText`; export `DIGEST_STEP`.
+- Modify `src/index.js` — `buildDigest` returns Article urls; `telegramText`.
 - Modify `public/app.js`, `public/style.css`, `public/sw.js` — render links, share with URLs, cache the new file.
 - Modify `package.json` — test script flag, Node engine.
 
@@ -299,14 +299,14 @@ git commit -m "Brief writer cites Article ids and drops invented ones" -m "Co-Au
 **Files:**
 - Create: `test/helpers/env.js`
 - Create: `test/brief-pipeline.test.js`
-- Modify: `src/index.js` (import at line 1-2; `DIGEST_STEP` at line 7; `buildDigest` lines 76-96; `notifyTelegram` lines 98-108)
+- Modify: `src/index.js` (import at line 1-2; `buildDigest` lines 76-96; `notifyTelegram` lines 98-108)
 - Modify: `package.json` (`scripts.test`, new `engines`)
 
 **Interfaces:**
 - Consumes: `citationsToUrls` (Task 1); `writeDigest` with ids (Task 2).
 - Produces:
   - `makeEnv(overrides?: object): env` from `test/helpers/env.js` — `env.DB` is a D1-shaped wrapper (`prepare(sql).bind(...).first()/all()/run()`, `batch(stmts)`) over a fresh in-memory SQLite database that has `schema.sql` applied; `env.AI.run` returns `{ response: '' }` unless overridden; defaults `AI_MODEL: 'test-model'`, `TZ_OFFSET_HOURS: '0'`, `WATCH_KEYWORDS: ''`, `ADMIN_TOKEN: 'secret'`. Also exposes `env.DB.sqlite` (the raw `DatabaseSync`) for seeding. The watch-list plan reuses this helper.
-  - `export const DIGEST_STEP` from `src/index.js` (the step number that writes the Brief).
+  - `DIGEST_STEP` is exported from `src/sources.js` (the step number that writes the Brief). Never export a non-function from `src/index.js`.
   - `runStep(env, DIGEST_STEP).digestObj` is `{ day, body, count, urls: Map<number, string> }`.
   - `export function telegramText(digest, appUrl): string`.
 
@@ -379,7 +379,8 @@ Create `test/brief-pipeline.test.js`:
 ```js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runStep, DIGEST_STEP, telegramText } from '../src/index.js';
+import { runStep, telegramText } from '../src/index.js';
+import { DIGEST_STEP } from '../src/sources.js';
 import { makeEnv } from './helpers/env.js';
 
 async function seedArticle(env, id, url, title, severity) {
@@ -414,7 +415,7 @@ test('the Brief step stores only known citations and returns the Article urls', 
 - [ ] **Step 3: Run the test to verify it fails**
 
 Run: `node --test test/brief-pipeline.test.js`
-Expected: FAIL — `DIGEST_STEP` / `telegramText` are not exported from `src/index.js` (SyntaxError: does not provide an export named).
+Expected: FAIL — `telegramText` is not exported from `src/index.js` (SyntaxError: does not provide an export named).
 
 - [ ] **Step 4: Write the implementation**
 
@@ -426,11 +427,7 @@ a) Add to the imports (after line 2):
 import { citationsToUrls } from '../public/brief.js';
 ```
 
-b) Change line 7 to export the constant:
-
-```js
-export const DIGEST_STEP = SOURCES.length;
-```
+b) `DIGEST_STEP` already lives in `src/sources.js` (ticket 01); do not export constants from `src/index.js`: Cloudflare refuses non-function named exports from the Worker's main file and the Worker will not start.
 
 c) In `buildDigest`, change the SELECT to include `id` and `url`, and return the url map. Replace the query and the final return:
 

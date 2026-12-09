@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { runStep, DIGEST_STEP } from '../src/index.js';
+import * as workerModule from '../src/index.js';
+import { DIGEST_STEP } from '../src/sources.js';
+
+const worker = workerModule.default;
+const { runStep } = workerModule;
 import { makeEnv } from './helpers/env.js';
 
 async function seedArticle(env, id, title, severity) {
@@ -51,4 +55,11 @@ test('running a step over the API needs the admin token', async () => {
   const env = makeEnv();
   const res = await worker.fetch(new Request(`http://x/api/run?step=${DIGEST_STEP}`, { method: 'POST' }), env);
   assert.equal(res.status, 401);
+});
+
+test('the Worker module exports only functions and the handler (Cloudflare rejects other named exports)', () => {
+  for (const [name, value] of Object.entries(workerModule)) {
+    if (name === 'default') continue;
+    assert.equal(typeof value, 'function', `named export "${name}" must be a function`);
+  }
 });

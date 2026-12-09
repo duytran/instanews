@@ -10,7 +10,7 @@
 
 Spec: `docs/specs/2026-12-09-configurable-watch-list-design.md`
 
-**Prerequisite:** `docs/plans/2026-12-09-tappable-brief.md` is done first. It creates `test/helpers/env.js` (`makeEnv`, with a real-SQLite `env.DB`), makes `src/index.js` export `DIGEST_STEP`, and sets the test script flag. If `test/helpers/env.js` does not exist, stop and do that plan first.
+**Prerequisite:** `docs/plans/2026-12-09-tappable-brief.md` is done first. It creates `test/helpers/env.js` (`makeEnv`, with a real-SQLite `env.DB`), adds `src/sources.js` exporting `SOURCES` and `DIGEST_STEP`, and sets the test script flag. If `test/helpers/env.js` does not exist, stop and do that plan first.
 
 ## Global Constraints
 
