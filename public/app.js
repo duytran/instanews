@@ -12,6 +12,11 @@ function getToken() {
 function setToken(t) {
   try { localStorage.setItem('adminToken', t); } catch {}
 }
+async function ensureToken() {
+  const saved = getToken();
+  if (saved) return saved;
+  return prompt('Admin token (the ADMIN_TOKEN secret you set on the Worker):') || null;
+}
 
 async function getJSON(url) {
   const r = await fetch(url);
@@ -153,11 +158,8 @@ async function load(day) {
 $('#day').onchange = (e) => load(e.target.value);
 
 async function runAll() {
-  let token = getToken();
-  if (!token) {
-    token = prompt('Admin token (the ADMIN_TOKEN secret you set on the Worker):');
-    if (!token) return;
-  }
+  const token = await ensureToken();
+  if (!token) return;
   const btn = $('#refresh');
   const bar = $('#progress');
   btn.classList.add('spin'); btn.disabled = true; bar.hidden = false;
@@ -185,6 +187,58 @@ async function runAll() {
   }
 }
 $('#refresh').onclick = runAll;
+
+// ---- My stack (Watch list editor) ---------------------------------------------
+
+const stackDlg = $('#stack');
+
+function stackRow(name = '', aliases = '') {
+  const row = document.createElement('div');
+  row.className = 'stack-row';
+  const n = document.createElement('input');
+  n.placeholder = 'Name, e.g. Render'; n.value = name; n.maxLength = 40; n.setAttribute('aria-label', 'Name');
+  const a = document.createElement('input');
+  a.placeholder = 'Match phrases, comma separated'; a.value = aliases; a.setAttribute('aria-label', 'Match phrases');
+  const x = document.createElement('button');
+  x.type = 'button'; x.className = 'btn-ghost'; x.textContent = 'Remove'; x.onclick = () => row.remove();
+  row.append(n, a, x);
+  return row;
+}
+
+$('#stack-btn').onclick = async () => {
+  try {
+    const { entries } = await getJSON('/api/watch');
+    $('#stack-rows').replaceChildren(...entries.map((e) => stackRow(e.name, e.aliases.join(', '))));
+    $('#stack-error').hidden = true;
+    stackDlg.showModal();
+  } catch (e) {
+    status('Could not load your stack: ' + e.message);
+  }
+};
+$('#stack-add').onclick = () => $('#stack-rows').append(stackRow());
+$('#stack-cancel').onclick = () => stackDlg.close();
+
+$('#stack-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const err = $('#stack-error');
+  const fail = (msg) => { err.textContent = msg; err.hidden = false; };
+  const token = await ensureToken();
+  if (!token) return;
+  const entries = [...document.querySelectorAll('.stack-row')]
+    .map((row) => { const [n, a] = row.querySelectorAll('input'); return { name: n.value, aliases: a.value }; })
+    .filter((en) => en.name.trim() || en.aliases.trim());
+  const r = await fetch('/api/watch', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ entries }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { setToken(''); return fail('Wrong admin token. Try again.'); }
+  if (!r.ok) return fail(j.error || `HTTP ${r.status}`);
+  setToken(token);
+  stackDlg.close();
+  await load(state.day);
+};
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 load();

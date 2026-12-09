@@ -24,6 +24,9 @@
       </div>
     </div>
     <div class="actions">
+      <button id="stack-btn" class="icon-btn" aria-label="Edit my stack" title="Edit my stack">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
+      </button>
       <select id="day" aria-label="Choose day"></select>
       <button id="refresh" class="icon-btn" aria-label="Fetch news now" title="Fetch news now">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -52,6 +55,22 @@
   </main>
 
   <footer id="status" class="status"></footer>
+
+  <dialog id="stack" aria-label="My stack">
+    <form id="stack-form">
+      <h2>My stack</h2>
+      <p class="hint">News that mentions any match phrase is flagged and listed first. Matching is whole-word,
+        ignoring case: <code>php</code> won't match "phpunit". For names that are also common words, use a
+        specific phrase, e.g. <code>render.com</code> instead of <code>render</code>.</p>
+      <div id="stack-rows"></div>
+      <p id="stack-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="stack-add" class="btn-ghost">Add</button>
+        <button type="button" id="stack-cancel" class="btn-ghost">Cancel</button>
+        <button type="submit" class="btn">Save</button>
+      </div>
+    </form>
+  </dialog>
   <script src="/app.js" type="module"></script>
 </body>
 </html>
