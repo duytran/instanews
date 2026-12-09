@@ -24,7 +24,7 @@ mobile PWA (optionally pushed to Telegram). See `README.md` for deploy steps.
 
 ### Issue tracker
 
-Specs and tickets live as local markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+Tickets are GitHub issues on `duytran/instanews`; specs live in `docs/specs/` and plans in `docs/plans/`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -33,3 +33,8 @@ The five default triage roles, label string equal to the role name. See `docs/ag
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Changelog
+
+Add every user-visible change, and every change deployers must act on (such as running `npm run db:init`),
+to `CHANGELOG.md` under **Unreleased**, in the same pull request. Use the glossary terms.
