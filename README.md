@@ -38,7 +38,7 @@ All in `wrangler.jsonc` → `vars` (redeploy after editing):
 
 | var | what |
 |---|---|
-| `WATCH_KEYWORDS` | your stack, e.g. `wordpress,nginx,php,laravel`. Matches get a ⚑ flag, are listed first, and drive "ACT NOW". |
+| `WATCH_KEYWORDS` | first-time default for your stack, e.g. `wordpress,nginx,php,laravel`. Once you save a list in the app (the layers button), the app's list is used instead and this var is ignored. |
 | `TZ_OFFSET_HOURS` | your UTC offset, used for the day label |
 | `AI_MODEL` | any Workers AI text model |
 | `SUMMARIES_PER_RUN` | cap on AI work per run |
@@ -46,6 +46,23 @@ All in `wrangler.jsonc` → `vars` (redeploy after editing):
 - **Sources:** edit `FEEDS` in `src/feeds.js`. Anything with an RSS/Atom feed works.
 - **Time:** edit `triggers.crons` (UTC). If you change `"0 23 * * *"`, change the same string in
   `scheduled()` in `src/index.js`.
+
+### My stack (Watch list)
+
+Tap the layers button in the app to choose the technologies you follow. Each entry has a **name** (shown
+on the ⚑ chip) and **match phrases**. Matching is whole-word and ignores case. Examples:
+
+| Name | Match phrases |
+|---|---|
+| Node.js | `node.js, nodejs, node js` |
+| Render | `render.com, render hosting` |
+| Medusa | `medusa, medusajs` |
+
+For a name that is also a common word, use specific phrases (`render.com`, not `render`). Saving asks for
+your admin token the first time; stories from the last 3 days are re-checked right away.
+
+**Upgrading an existing deployment:** run `npm run db:init` once more. It only creates the new
+`watch_entries` table (everything else already exists), so it is safe to repeat.
 
 ## Telegram (optional, free push to your phone)
 
