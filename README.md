@@ -43,9 +43,9 @@ All in `wrangler.jsonc` → `vars` (redeploy after editing):
 | `AI_MODEL` | any Workers AI text model |
 | `SUMMARIES_PER_RUN` | cap on AI work per run |
 
-- **Sources:** edit `FEEDS` in `src/feeds.js`. Anything with an RSS/Atom feed works.
+- **Sources:** edit `FEEDS` in `src/feeds.ts`. Anything with an RSS/Atom feed works.
 - **Time:** edit `triggers.crons` (UTC). If you change `"0 23 * * *"`, change the same string in
-  `scheduled()` in `src/index.js`.
+  `scheduled()` in `src/index.ts`.
 
 ### My stack (Watch list)
 
@@ -78,7 +78,8 @@ your admin token the first time; stories from the last 3 days are re-checked rig
 cp .dev.vars.example .dev.vars && npm run db:init:local
 npm run dev          # http://localhost:8787 (Workers AI calls go to your account)
 npm test             # tests
-npm run typecheck    # strict TypeScript check of the app
+npm run typecheck    # strict TypeScript check of the app, the Worker and the tests
+npm run types        # regenerate the Env types after editing wrangler.jsonc
 ```
 
 The app is written in TypeScript in `web/` and `shared/` and bundled by esbuild into `public/app.js`

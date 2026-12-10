@@ -1,34 +1,36 @@
-import { CISA_KEV_URL, fetchText, fetchHead, parseFeed, parseKev } from './feeds.js';
-import { summarizeBatch, writeDigest } from './ai.js';
-import { SOURCES, DIGEST_STEP } from './sources.js';
-import { compileWatch, validateEntries } from './watch.js';
-import { loadWatch, saveWatch, rematchRecent } from './watch-store.js';
+import { CISA_KEV_URL, fetchText, fetchHead, parseFeed, parseKev, type FeedItem } from './feeds.ts';
+import { summarizeBatch, writeDigest, type BriefArticle } from './ai.ts';
+import { SOURCES, DIGEST_STEP } from './sources.ts';
+import { compileWatch, validateEntries } from './watch.ts';
+import { loadWatch, saveWatch, rematchRecent } from './watch-store.ts';
 import { citationsToUrls } from '../shared/brief.ts';
+import { errorMessage, isRecord } from '../shared/util.ts';
 
 // One "source" is collected per step so each Worker run stays tiny
 // (the free plan allows 10 ms CPU per run; network waiting doesn't count).
 const AI_BATCH = 6;
 const KEEP_DAYS = 30;
-const SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+const SEV_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 
-const json = (data, status = 200) =>
+const json = (data: unknown, status = 200): Response =>
   new Response(JSON.stringify(data), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
 
-function localDay(env, ms = Date.now()) {
+function localDay(env: Env, ms = Date.now()): string {
   const off = Number(env.TZ_OFFSET_HOURS || 0) * 3600e3;
   return new Date(ms + off).toISOString().slice(0, 10);
 }
 
 // ---- pipeline ---------------------------------------------------------------
 
-async function collect(env, index) {
+async function collect(env: Env, index: number): Promise<number> {
   const src = SOURCES[index];
+  if (!src) throw new Error(`no source at step ${index}`);
   const since = new Date(Date.now() - 3 * 864e5).toISOString();
-  let items;
-  if (src.kev) {
+  let items: FeedItem[];
+  if ('kev' in src) {
     items = parseKev(await fetchHead(CISA_KEV_URL, 120_000), since);
   } else {
     items = parseFeed(await fetchText(src.url), src.name)
@@ -48,29 +50,44 @@ async function collect(env, index) {
   return items.length;
 }
 
-async function summarizePending(env) {
+async function summarizePending(env: Env): Promise<number> {
   const limit = Math.min(Number(env.SUMMARIES_PER_RUN || 18), 30);
   const { results } = await env.DB.prepare(
     `SELECT id, title, raw FROM items WHERE summary IS NULL
-     ORDER BY (watch_hit IS NOT NULL) DESC, published DESC LIMIT ?`).bind(limit).all();
+     ORDER BY (watch_hit IS NOT NULL) DESC, published DESC LIMIT ?`)
+    .bind(limit).all<{ id: number; title: string; raw: string | null }>();
   const update = env.DB.prepare('UPDATE items SET summary = ?, severity = ?, tags = ? WHERE id = ?');
   for (let i = 0; i < results.length; i += AI_BATCH) {
     const batch = results.slice(i, i + AI_BATCH);
     const out = await summarizeBatch(env, batch);
-    await env.DB.batch(batch.map((it, j) => update.bind(out[j].summary, out[j].severity, out[j].tags, it.id)));
+    await env.DB.batch(batch.map((it, j) => {
+      const s = out[j];
+      if (!s) throw new Error('missing summary for article ' + it.id);
+      return update.bind(s.summary, s.severity, s.tags, it.id);
+    }));
   }
   return results.length;
 }
 
-async function buildDigest(env) {
+/** The Brief as written by a Morning run, plus what Telegram needs to turn its citations into links. */
+export interface BriefResult {
+  day: string;
+  body: string;
+  count: number;
+  urls: Map<number, string>;
+}
+
+interface BriefRow extends BriefArticle { url: string }
+
+async function buildDigest(env: Env): Promise<BriefResult> {
   await summarizePending(env);
   const day = localDay(env);
   const since = new Date(Date.now() - 30 * 3600e3).toISOString();
   const { results } = await env.DB.prepare(
     `SELECT id, url, title, source, summary, severity, watch_hit FROM items
-     WHERE summary IS NOT NULL AND COALESCE(published, fetched_at) >= ?`).bind(since).all();
+     WHERE summary IS NOT NULL AND COALESCE(published, fetched_at) >= ?`).bind(since).all<BriefRow>();
   results.sort((a, b) =>
-    (b.watch_hit ? 1 : 0) - (a.watch_hit ? 1 : 0) || SEV_RANK[a.severity] - SEV_RANK[b.severity]);
+    (b.watch_hit ? 1 : 0) - (a.watch_hit ? 1 : 0) || (SEV_RANK[a.severity] ?? 5) - (SEV_RANK[b.severity] ?? 5));
   const body = results.length
     ? await writeDigest(env, results, (await loadWatch(env)).map((e) => e.name).join(', '))
     : 'ACT NOW:\nNothing urgent.\nWORTH KNOWING:\n- No new stories in the last 24 hours.';
@@ -85,12 +102,12 @@ async function buildDigest(env) {
   return { day, body, count: results.length, urls: new Map(results.map((r) => [r.id, r.url])) };
 }
 
-export function telegramText(digest, appUrl) {
+export function telegramText(digest: BriefResult, appUrl: string): string {
   return (`🛡 Morning security brief – ${digest.day} (${digest.count} stories)\n\n` +
     citationsToUrls(digest.body, digest.urls) + (appUrl ? `\n\n${appUrl}` : '')).slice(0, 4000);
 }
 
-async function notifyTelegram(env, digest) {
+async function notifyTelegram(env: Env, digest: BriefResult): Promise<void> {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
   const text = telegramText(digest, env.APP_URL);
   const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
@@ -101,13 +118,28 @@ async function notifyTelegram(env, digest) {
   if (!res.ok) console.log('Telegram failed:', res.status, await res.text());
 }
 
+/** What one pipeline step reports. Only the fields of the step that ran are set. */
+export interface StepResult {
+  step: number;
+  source?: string;
+  added?: number;
+  summarized?: number;
+  error?: string | null;
+  digest?: string;
+  count?: number;
+  next: number | null;
+  /** Internal: the Brief, for Telegram. Never sent to API callers. */
+  digestObj?: BriefResult;
+}
+
 /** Runs one pipeline step. Steps 0..N-1 collect a source, step N writes the digest. */
-export async function runStep(env, step) {
+export async function runStep(env: Env, step: number): Promise<StepResult> {
   if (step < DIGEST_STEP) {
-    let added = 0, error = null;
-    try { added = await collect(env, step); } catch (e) { error = e.message; console.log(error); }
+    let added = 0;
+    let error: string | null = null;
+    try { added = await collect(env, step); } catch (e) { error = errorMessage(e); console.log(error); }
     const summarized = await summarizePending(env);
-    return { step, source: SOURCES[step].name, added, summarized, error, next: step + 1 };
+    return { step, source: SOURCES[step]?.name, added, summarized, error, next: step + 1 };
   }
   if (step === DIGEST_STEP) {
     const digest = await buildDigest(env);
@@ -118,12 +150,12 @@ export async function runStep(env, step) {
 
 // ---- HTTP API ---------------------------------------------------------------
 
-function authorized(req, env) {
+function authorized(req: Request, env: Env): boolean {
   const h = req.headers.get('authorization') || '';
-  return env.ADMIN_TOKEN && h === `Bearer ${env.ADMIN_TOKEN}`;
+  return !!env.ADMIN_TOKEN && h === `Bearer ${env.ADMIN_TOKEN}`;
 }
 
-async function api(req, env, url) {
+async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const p = url.pathname;
 
   if (p === '/api/digest') {
@@ -138,7 +170,8 @@ async function api(req, env, url) {
 
   if (p === '/api/items') {
     const day = url.searchParams.get('day');
-    let from, to;
+    let from: string;
+    let to: string;
     if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
       // Items in the 30h window before that day's brief, same as the digest.
       const off = Number(env.TZ_OFFSET_HOURS || 0) * 3600e3;
@@ -159,9 +192,9 @@ async function api(req, env, url) {
     if (req.method === 'GET') return json({ entries: await loadWatch(env) });
     if (req.method === 'PUT') {
       if (!authorized(req, env)) return json({ error: 'unauthorized' }, 401);
-      let body;
+      let body: unknown;
       try { body = await req.json(); } catch { return json({ error: 'invalid JSON' }, 400); }
-      const checked = validateEntries(body?.entries);
+      const checked = validateEntries(isRecord(body) ? body.entries : undefined);
       if (!checked.ok) return json({ error: checked.error }, 400);
       await saveWatch(env, checked.entries);
       const rematched = await rematchRecent(env, checked.entries);
@@ -183,27 +216,27 @@ async function api(req, env, url) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
       try { return await api(req, env, url); } catch (e) {
-        console.log(e.stack);
-        return json({ error: e.message }, 500);
+        console.log(e instanceof Error ? e.stack : e);
+        return json({ error: errorMessage(e) }, 500);
       }
     }
-    return env.ASSETS.fetch(req);
+    return env.ASSETS ? env.ASSETS.fetch(req) : json({ error: 'not found' }, 404);
   },
 
   // Cron (UTC):  "*/5 22 * * *" -> steps 0..11 (one source each, then catch-up summaries)
   //              "0 23 * * *"   -> write the morning brief + Telegram
-  async scheduled(event, env, ctx) {
+  async scheduled(event, env): Promise<void> {
     const d = new Date(event.scheduledTime);
     if (event.cron === '0 23 * * *') {
       const r = await runStep(env, DIGEST_STEP);
-      await notifyTelegram(env, r.digestObj);
+      if (r.digestObj) await notifyTelegram(env, r.digestObj);
     } else {
       const step = Math.floor(d.getUTCMinutes() / 5);
       await runStep(env, step < DIGEST_STEP ? step : DIGEST_STEP + 1);
     }
   },
-};
+} satisfies ExportedHandler<Env>;
