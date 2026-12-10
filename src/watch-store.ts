@@ -1,4 +1,5 @@
-import { entriesFromKeywords, compileWatch, type WatchEntry, type WatchInput } from './watch.ts';
+import { entriesFromKeywords, compileWatch } from './watch.ts';
+import type { WatchEntry, WatchInput } from '../shared/types.ts';
 
 export const RECENT_DAYS = 3;
 

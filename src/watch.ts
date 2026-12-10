@@ -1,21 +1,11 @@
 // The Watch list: entries of { name, aliases }. An Article matches an entry when any alias
 // appears in its title or Excerpt as a whole word (case-insensitive). `php` does not match `phpunit`.
 import { isRecord } from '../shared/util.ts';
+import type { WatchEntry, WatchInput } from '../shared/types.ts';
 
 export const MAX_ENTRIES = 30;
 export const MAX_ALIASES = 10;
 export const MAX_LEN = 40;
-
-/** An entry as the owner enters it. */
-export interface WatchInput {
-  name: string;
-  aliases: string[];
-}
-
-/** An entry as stored; `id` is null while the list is still the WATCH_KEYWORDS default. */
-export interface WatchEntry extends WatchInput {
-  id: number | null;
-}
 
 export type Validated = { ok: true; entries: WatchInput[] } | { ok: false; error: string };
 
