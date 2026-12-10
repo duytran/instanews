@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from 'vitest';
 import { parseFeed, parseKev, stripHtml } from '../src/feeds.ts';
 
 test('parses RSS items', () => {
@@ -7,10 +6,10 @@ test('parses RSS items', () => {
     <link>https://ex.com/a</link><pubDate>Mon, 07 Dec 2026 10:00:00 GMT</pubDate>
     <description>&lt;p&gt;Patch &lt;b&gt;now&lt;/b&gt;&lt;/p&gt;</description></item></channel></rss>`;
   const [it] = parseFeed(xml, 'X');
-  assert.equal(it.title, 'Big & bad bug');
-  assert.equal(it.url, 'https://ex.com/a');
-  assert.equal(it.raw, 'Patch now');
-  assert.equal(it.published, '2026-12-07T10:00:00.000Z');
+  expect(it.title).toBe('Big & bad bug');
+  expect(it.url).toBe('https://ex.com/a');
+  expect(it.raw).toBe('Patch now');
+  expect(it.published).toBe('2026-12-07T10:00:00.000Z');
 });
 
 test('parses Atom entries', () => {
@@ -18,8 +17,8 @@ test('parses Atom entries', () => {
     <link rel="alternate" href="https://ex.com/b"/><updated>2026-12-06T00:00:00Z</updated>
     <summary>Sum</summary></entry></feed>`;
   const [it] = parseFeed(xml, 'Y');
-  assert.equal(it.url, 'https://ex.com/b');
-  assert.equal(it.raw, 'Sum');
+  expect(it.url).toBe('https://ex.com/b');
+  expect(it.raw).toBe('Sum');
 });
 
 test('parses truncated KEV json', () => {
@@ -29,23 +28,23 @@ test('parses truncated KEV json', () => {
     {"cveID":"CVE-2020-2","vendorProject":"Old","product":"Thing","vulnerabilityName":"Old","dateAdded":"2020-01-01",
     "shortDescription":"","requiredAction":"","dueDate":"","knownRansomwareCampaignUse":"Unknown","notes":"","cwes":[]},{"cveID":"CVE-tru`;
   const out = parseKev(text, '2026-12-04T00:00:00Z');
-  assert.equal(out.length, 1);
-  assert.match(out[0].title, /CVE-2026-1/);
-  assert.match(out[0].raw, /ransomware/);
+  expect(out.length).toBe(1);
+  expect(out[0].title).toMatch(/CVE-2026-1/);
+  expect(out[0].raw).toMatch(/ransomware/);
 });
 
 test('stripHtml handles double-encoded entities', () => {
-  assert.equal(stripHtml('&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; &#8217;'), 'x ’');
+  expect(stripHtml('&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; &#8217;')).toBe('x ’');
 });
 
 import { extractJsonArray, cleanDigest } from '../src/ai.ts';
 
 test('salvages objects from broken AI JSON', () => {
   const txt = '[\n {"i":0,"summary":"a","tags":["x"]},\n {"i":1,"summary":"b "bad" quote"},\n {"i":2,"summary":"c"}';
-  assert.deepEqual((extractJsonArray(txt) ?? []).map((o) => (o as { i: number }).i), [0, 2]);
+  expect((extractJsonArray(txt) ?? []).map((o) => (o as { i: number }).i)).toStrictEqual([0, 2]);
 });
 
 test('cleans copied labels from the brief', () => {
   const t = '- [critical] [WATCH: apache] Apache flaw (The Hacker News): patch now.';
-  assert.equal(cleanDigest(t), '- Apache flaw: patch now.');
+  expect(cleanDigest(t)).toBe('- Apache flaw: patch now.');
 });

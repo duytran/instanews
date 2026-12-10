@@ -12,13 +12,16 @@
     "deploy": "npm run typecheck && wrangler deploy",
     "db:init": "wrangler d1 execute instanews --remote --file=schema.sql",
     "db:init:local": "wrangler d1 execute instanews --local --file=schema.sql",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "test": "vitest run",
     "types": "wrangler types --strict-vars false"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.1",
     "@types/node": "^22.20.7",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
     "wrangler": "^4.172.1"
   }
 }

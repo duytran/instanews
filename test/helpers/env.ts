@@ -1,58 +1,5 @@
-// A fake Worker env for tests. D1 is SQLite underneath, so the real schema.sql runs on node:sqlite.
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-const schema = readFileSync(join(import.meta.dirname, '../../schema.sql'), 'utf8');
-
-type Row = Record<string, unknown>;
-
-class Statement {
-  private readonly sqlite: DatabaseSync;
-  private readonly sql: string;
-  private readonly params: SQLInputValue[];
-  constructor(sqlite: DatabaseSync, sql: string, params: SQLInputValue[] = []) {
-    this.sqlite = sqlite;
-    this.sql = sql;
-    this.params = params;
-  }
-  bind(...params: unknown[]): Statement { return new Statement(this.sqlite, this.sql, params as SQLInputValue[]); }
-  async first(): Promise<Row | null> {
-    const row = this.sqlite.prepare(this.sql).get(...this.params);
-    return row ? { ...row } : null;
-  }
-  async all(): Promise<{ results: Row[] }> {
-    return { results: this.sqlite.prepare(this.sql).all(...this.params).map((r) => ({ ...r })) };
-  }
-  async run(): Promise<{ success: true }> {
-    this.sqlite.prepare(this.sql).run(...this.params);
-    return { success: true };
-  }
-}
-
-/** The part of D1 the Worker uses, over an in-memory SQLite database that has schema.sql applied. */
-export function makeDb(): D1Database {
-  const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(schema);
-  const fake = {
-    prepare: (sql: string) => new Statement(sqlite, sql),
-    // Like D1's batch: all statements or none.
-    async batch(statements: Statement[]) {
-      const out: { success: true }[] = [];
-      sqlite.exec('BEGIN');
-      try {
-        for (const s of statements) out.push(await s.run());
-        sqlite.exec('COMMIT');
-      } catch (e) {
-        sqlite.exec('ROLLBACK');
-        throw e;
-      }
-      return out;
-    },
-  };
-  // The fake only implements what the Worker calls, so it is cast once, here.
-  return fake as unknown as D1Database;
-}
+// Test env: the real local D1 from the Workers runtime (schema applied in test/setup.ts) plus a fake AI.
+import { env } from 'cloudflare:workers';
 
 export interface AiRequest {
   messages: { role: string; content: string }[];
@@ -74,7 +21,7 @@ export function aiFailing(message = 'down'): Ai {
 
 export function makeEnv(overrides: Partial<Env> = {}): Env {
   return {
-    DB: makeDb(),
+    DB: env.DB,
     AI: aiReplying(''),
     AI_MODEL: 'test-model',
     TZ_OFFSET_HOURS: '0',
@@ -84,4 +31,10 @@ export function makeEnv(overrides: Partial<Env> = {}): Env {
     ADMIN_TOKEN: 'secret',
     ...overrides,
   };
+}
+
+/** Narrows a value that a test needs, failing with a clear message when it is missing. */
+export function present<T>(value: T | null | undefined, what = 'value'): T {
+  if (value === null || value === undefined) throw new Error(`expected ${what} to be present`);
+  return value;
 }

@@ -1,6 +1,6 @@
-import { test, afterEach } from 'node:test';
-import assert from 'node:assert/strict';
-import worker, { runStep } from '../src/index.ts';
+import { test, expect, afterEach } from 'vitest';
+import { exports } from 'cloudflare:workers';
+import { runStep } from '../src/index.ts';
 import { saveWatch } from '../src/watch-store.ts';
 import { aiReplying, makeEnv } from './helpers/env.ts';
 
@@ -27,9 +27,9 @@ test('collection flags Articles with the stored Watch list, by entry name', asyn
 
   const r = await runStep(env, 0);
 
-  assert.equal(r.added, 2);
+  expect(r.added).toBe(2);
   const { results } = await env.DB.prepare('SELECT url, watch_hit FROM items ORDER BY url').all();
-  assert.deepEqual(results, [
+  expect(results).toStrictEqual([
     { url: 'https://ex.com/1', watch_hit: 'Render' },
     { url: 'https://ex.com/2', watch_hit: null },
   ]);
@@ -38,6 +38,6 @@ test('collection flags Articles with the stored Watch list, by entry name', asyn
 test('/api/digest reports the entry names as the watch list', async () => {
   const env = makeEnv();
   await saveWatch(env, [{ name: 'Render', aliases: ['render.com'] }, { name: 'Medusa', aliases: ['medusa'] }]);
-  const res = await worker.fetch(new Request('http://x/api/digest'), env);
-  assert.deepEqual(((await res.json()) as { watch: string[] }).watch, ['Render', 'Medusa']);
+  const res = await exports.default.fetch(new Request('http://x/api/digest'));
+  expect(((await res.json()) as { watch: string[] }).watch).toStrictEqual(['Render', 'Medusa']);
 });

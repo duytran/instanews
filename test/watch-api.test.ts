@@ -1,74 +1,66 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import worker from '../src/index.ts';
-import { makeEnv } from './helpers/env.ts';
+import { test, expect } from 'vitest';
+import { env, exports } from 'cloudflare:workers';
 
 interface EntryReply { entries: { id: number | null; name: string; aliases: string[] }[]; rematched?: number }
 interface ErrorReply { error: string }
 
-const put = (env: Env, body: unknown, token: string | null = 'secret'): Promise<Response> =>
-  worker.fetch(new Request('http://x/api/watch', {
+const put = (body: unknown, token: string | null = 'secret'): Promise<Response> =>
+  exports.default.fetch(new Request('http://x/api/watch', {
     method: 'PUT',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: typeof body === 'string' ? body : JSON.stringify(body),
-  }), env);
-const get = (env: Env): Promise<Response> => worker.fetch(new Request('http://x/api/watch'), env);
-const names = async (env: Env): Promise<string[]> =>
-  ((await (await get(env)).json()) as EntryReply).entries.map((e) => e.name);
+  }));
+const get = (): Promise<Response> => exports.default.fetch(new Request('http://x/api/watch'));
+const names = async (): Promise<string[]> =>
+  ((await (await get()).json()) as EntryReply).entries.map((e) => e.name);
 
 test('GET returns the seeded list before anything is saved', async () => {
-  const env = makeEnv({ WATCH_KEYWORDS: 'php' });
-  const res = await get(env);
-  assert.equal(res.status, 200);
-  assert.deepEqual(((await res.json()) as EntryReply).entries, [{ id: null, name: 'php', aliases: ['php'] }]);
+  const res = await get();
+  expect(res.status).toBe(200);
+  expect(((await res.json()) as EntryReply).entries).toStrictEqual([{ id: null, name: 'php', aliases: ['php'] }]);
 });
 
 test('PUT without a valid token is rejected and changes nothing', async () => {
-  const env = makeEnv({ WATCH_KEYWORDS: 'php' });
-  assert.equal((await put(env, { entries: [{ name: 'Render' }] }, null)).status, 401);
-  assert.equal((await put(env, { entries: [{ name: 'Render' }] }, 'wrong')).status, 401);
-  assert.deepEqual(await names(env), ['php']);
+  expect((await put({ entries: [{ name: 'Render' }] }, null)).status).toBe(401);
+  expect((await put({ entries: [{ name: 'Render' }] }, 'wrong')).status).toBe(401);
+  expect(await names()).toStrictEqual(['php']);
 });
 
 test('PUT saves the list, and GET returns it', async () => {
-  const env = makeEnv();
-  const res = await put(env, { entries: [
+  const res = await put({ entries: [
     { name: 'Render', aliases: 'render.com, render hosting' },
     { name: 'Medusa' },
   ] });
-  assert.equal(res.status, 200);
+  expect(res.status).toBe(200);
   const saved = (await res.json()) as EntryReply;
-  assert.deepEqual(saved.entries.map((e) => [e.name, e.aliases]),
-    [['Render', ['render.com', 'render hosting']], ['Medusa', ['Medusa']]]);
-  assert.deepEqual(await names(env), ['Render', 'Medusa']);
+  expect(saved.entries.map((e) => [e.name, e.aliases])).toStrictEqual([['Render', ['render.com', 'render hosting']], ['Medusa', ['Medusa']]]);
+  expect(await names()).toStrictEqual(['Render', 'Medusa']);
 });
 
 test('PUT re-matches recent Articles and reports how many changed', async () => {
-  const env = makeEnv();
   const now = new Date().toISOString();
   await env.DB.prepare(
     `INSERT INTO items (id, url, title, source, fetched_at, raw) VALUES (1, 'https://ex.com/1', 'Medusa store bug', 'S', ?, 'x')`)
     .bind(now).run();
-  const saved = (await (await put(env, { entries: [{ name: 'Medusa', aliases: ['medusa'] }] })).json()) as EntryReply;
-  assert.equal(saved.rematched, 1);
+  const saved = (await (await put({ entries: [{ name: 'Medusa', aliases: ['medusa'] }] })).json()) as EntryReply;
+  expect(saved.rematched).toBe(1);
   const row = await env.DB.prepare('SELECT watch_hit FROM items WHERE id = 1').first<{ watch_hit: string | null }>();
-  assert.equal(row?.watch_hit, 'Medusa');
+  expect(row?.watch_hit).toBe('Medusa');
 });
 
 test('PUT rejects bad input with a message and keeps the old list', async () => {
-  const env = makeEnv({ WATCH_KEYWORDS: 'php' });
-  let res = await put(env, { entries: [] });
-  assert.equal(res.status, 400);
-  assert.equal(((await res.json()) as ErrorReply).error, 'add at least one entry');
-  res = await put(env, { entries: [{ name: 'a,b' }] });
-  assert.equal(((await res.json()) as ErrorReply).error, 'names cannot contain commas');
-  res = await put(env, 'not json');
-  assert.equal(res.status, 400);
-  assert.equal(((await res.json()) as ErrorReply).error, 'invalid JSON');
-  assert.deepEqual(await names(env), ['php']);
+  let res = await put({ entries: [] });
+  expect(res.status).toBe(400);
+  expect(((await res.json()) as ErrorReply).error).toBe('add at least one entry');
+  res = await put({ entries: [{ name: 'a,b' }] });
+  expect(((await res.json()) as ErrorReply).error).toBe('names cannot contain commas');
+  res = await put('not json');
+  expect(res.status).toBe(400);
+  expect(((await res.json()) as ErrorReply).error).toBe('invalid JSON');
+  expect(await names()).toStrictEqual(['php']);
 });
 
 test('other methods are not allowed', async () => {
-  const res = await worker.fetch(new Request('http://x/api/watch', { method: 'DELETE' }), makeEnv());
-  assert.equal(res.status, 405);
+  const res = await exports.default.fetch(new Request('http://x/api/watch', { method: 'DELETE' }));
+  expect(res.status).toBe(405);
 });
