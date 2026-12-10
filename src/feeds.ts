@@ -1,6 +1,13 @@
+import { isRecord } from '../shared/util.ts';
+
+export interface Feed {
+  name: string;
+  url: string;
+}
+
 // News sources. RSS/Atom feeds are published *for* machines, so they are not
 // blocked like normal article pages. Add or remove freely.
-export const FEEDS = [
+export const FEEDS: Feed[] = [
   { name: 'The Hacker News', url: 'https://feeds.feedburner.com/TheHackersNews' },
   { name: 'BleepingComputer', url: 'https://www.bleepingcomputer.com/feed/' },
   { name: 'Krebs on Security', url: 'https://krebsonsecurity.com/feed/' },
@@ -17,7 +24,16 @@ export const CISA_KEV_URL =
 
 const UA = 'Mozilla/5.0 (compatible; instanews-reader/1.0; personal RSS reader)';
 
-export async function fetchText(url) {
+/** One Article as read from a feed, before it is stored. */
+export interface FeedItem {
+  title: string;
+  url: string;
+  source: string;
+  published: string | null;
+  raw: string;
+}
+
+export async function fetchText(url: string): Promise<string> {
   const res = await fetch(url, {
     headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, application/json, */*' },
     cf: { cacheTtl: 600 },
@@ -28,17 +44,17 @@ export async function fetchText(url) {
 
 // ---- tiny RSS / Atom parser (Workers have no DOMParser) --------------------
 
-function decodeEntities(s) {
+function decodeEntities(s: string): string {
   return s
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#039;/g, "'")
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&');
 }
 
-export function stripHtml(s) {
+export function stripHtml(s: string | null | undefined): string {
   return decodeEntities(decodeEntities(s || ''))
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -47,25 +63,25 @@ export function stripHtml(s) {
     .trim();
 }
 
-function tag(block, name) {
+function tag(block: string, name: string): string {
   const m = block.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i'));
-  return m ? m[1].trim() : '';
+  return m?.[1] !== undefined ? m[1].trim() : '';
 }
 
-function atomLink(block) {
+function atomLink(block: string): string {
   const alt = block.match(/<link[^>]*rel=["']alternate["'][^>]*href=["']([^"']+)["']/i)
     || block.match(/<link[^>]*href=["']([^"']+)["'][^>]*rel=["']alternate["']/i)
     || block.match(/<link[^>]*href=["']([^"']+)["']/i);
-  return alt ? alt[1] : '';
+  return alt?.[1] ?? '';
 }
 
-function toIso(d) {
+function toIso(d: string): string | null {
   const t = Date.parse(d);
   return Number.isNaN(t) ? null : new Date(t).toISOString();
 }
 
-export function parseFeed(xml, source) {
-  const items = [];
+export function parseFeed(xml: string, source: string): FeedItem[] {
+  const items: FeedItem[] = [];
   const isAtom = /<feed[\s>]/i.test(xml) && !/<rss[\s>]/i.test(xml);
   const re = isAtom ? /<entry[\s>][\s\S]*?<\/entry>/gi : /<item[\s>][\s\S]*?<\/item>/gi;
   for (const block of xml.match(re) || []) {
@@ -86,9 +102,10 @@ export function parseFeed(xml, source) {
 }
 
 // Read only the first `maxBytes` of a response (KEV is ~2 MB, newest first).
-export async function fetchHead(url, maxBytes) {
+export async function fetchHead(url: string, maxBytes: number): Promise<string> {
   const res = await fetch(url, { headers: { 'User-Agent': UA } });
   if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+  if (!res.body) throw new Error(`${url} -> empty body`);
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let text = '';
@@ -97,23 +114,25 @@ export async function fetchHead(url, maxBytes) {
     if (done) break;
     text += dec.decode(value, { stream: true });
   }
-  reader.cancel().catch(() => {});
+  reader.cancel().catch(() => { /* already closing */ });
   return text;
 }
 
 // Parses (possibly truncated) KEV JSON without JSON.parse on the whole file.
-export function parseKev(text, sinceIso) {
+export function parseKev(text: string, sinceIso: string): FeedItem[] {
   const since = sinceIso.slice(0, 10);
-  const out = [];
+  const out: FeedItem[] = [];
   for (const obj of text.match(/\{[^{}]*"cveID"[^{}]*\}/g) || []) {
-    let v;
+    let v: unknown;
     try { v = JSON.parse(obj); } catch { continue; }
-    if (!v.dateAdded || v.dateAdded < since) continue;
+    if (!isRecord(v)) continue;
+    const added = v.dateAdded;
+    if (typeof added !== 'string' || !added || added < since) continue;
     out.push({
       title: `[KEV] ${v.cveID} – ${v.vendorProject} ${v.product}: ${v.vulnerabilityName}`,
       url: `https://nvd.nist.gov/vuln/detail/${v.cveID}`,
       source: 'CISA KEV',
-      published: new Date(v.dateAdded + 'T00:00:00Z').toISOString(),
+      published: new Date(added + 'T00:00:00Z').toISOString(),
       raw: `${v.shortDescription} Required action: ${v.requiredAction} Due: ${v.dueDate}.` +
         (v.knownRansomwareCampaignUse === 'Known' ? ' Used in ransomware campaigns.' : ''),
     });

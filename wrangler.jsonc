@@ -1,8 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "instanews",
-  "main": "src/index.js",
+  "main": "src/index.ts",
   "compatibility_date": "2025-11-01",
+
+  // The PWA is built from web/ and shared/ (TypeScript) into public/ by esbuild. Wrangler runs this
+  // before `dev` and `deploy`, and again whenever those folders change while `dev` is running.
+  "build": { "command": "node scripts/build.mjs", "watch_dir": ["web", "shared"] },
 
   // The PWA (public/) is served by the same Worker – free, one deploy.
   "assets": { "directory": "./public", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
@@ -17,8 +21,13 @@
 
   // Cron is in UTC. 22:00-22:55 UTC: collect one source every 5 min.
   // 23:00 UTC (= 06:00 in UTC+7): write the morning brief and send it.
-  // If you change these, change the "0 23 * * *" check in src/index.js too.
+  // If you change these, change the "0 23 * * *" check in src/index.ts too.
   "triggers": { "crons": ["*/5 22 * * *", "0 23 * * *"] },
+
+  // Secrets (ADMIN_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID) are set with `wrangler secret put` or in
+  // .dev.vars. They are typed by hand in src/env.d.ts, so `wrangler types` must not infer them from
+  // whatever .dev.vars happens to hold on one machine: an empty list turns that inference off.
+  "secrets": { "required": [] },
 
   "vars": {
     "TZ_OFFSET_HOURS": "7",

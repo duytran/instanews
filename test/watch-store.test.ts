@@ -1,16 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadWatch, saveWatch, rematchRecent } from '../src/watch-store.js';
-import { makeEnv } from './helpers/env.js';
+import { loadWatch, saveWatch, rematchRecent } from '../src/watch-store.ts';
+import { makeEnv } from './helpers/env.ts';
 
-async function addItem(env, id, title, raw, watchHit, daysAgo = 0) {
+async function addItem(
+  env: Env, id: number, title: string, raw: string | null, watchHit: string | null, daysAgo = 0,
+): Promise<void> {
   const fetched = new Date(Date.now() - daysAgo * 864e5).toISOString();
   await env.DB.prepare(
     `INSERT INTO items (id, url, title, source, fetched_at, raw, watch_hit) VALUES (?, ?, ?, 'S', ?, ?, ?)`)
     .bind(id, `https://ex.com/${id}`, title, fetched, raw, watchHit).run();
 }
-const hit = async (env, id) =>
-  (await env.DB.prepare('SELECT watch_hit FROM items WHERE id = ?').bind(id).first()).watch_hit;
+const hit = async (env: Env, id: number): Promise<string | null | undefined> =>
+  (await env.DB.prepare('SELECT watch_hit FROM items WHERE id = ?').bind(id).first<{ watch_hit: string | null }>())?.watch_hit;
 
 test('loadWatch seeds from WATCH_KEYWORDS while the table is empty', async () => {
   const env = makeEnv({ WATCH_KEYWORDS: 'php, node.js' });
