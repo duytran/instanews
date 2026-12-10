@@ -9,10 +9,10 @@ with its own spec, plan and PRs, done in this order:
 
 1. **TypeScript + esbuild PWA build + typed `Env`** (this spec).
 2. **Vitest**, ideally inside the Workers runtime with a real D1 (replaces the `node:sqlite` helper).
-3. **Hono** routing (replaces the `if (p === '/api/…')` chain).
-4. **Zod** validation shared by the Worker and the app (replaces `validateEntries`).
+3. ~~**Hono** routing~~ and 4. ~~**Zod** validation~~: dropped after Phase 1 shipped, see
+   [ADR 0005](../adr/0005-drop-hono-and-zod-keep-vitest.md).
 
-Phases 2 to 4 get their own brainstorm after Phase 1 merges. Nothing in this spec adds a library
+Phase 2 gets its own brainstorm after Phase 1 merges. Nothing in this spec adds a library
 beyond `typescript` and `esbuild`.
 
 ## Problem
