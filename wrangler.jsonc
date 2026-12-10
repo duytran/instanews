@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "instanews",
   "main": "src/index.ts",
-  "compatibility_date": "2025-11-01",
+  "compatibility_date": "2026-12-01",
 
   // The PWA is built from web/ and shared/ (TypeScript) into public/ by esbuild. Wrangler runs this
   // before `dev` and `deploy`, and again whenever those folders change while `dev` is running.
