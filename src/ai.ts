@@ -1,12 +1,40 @@
-import { keepKnownCitations } from '../public/brief.js';
+import { keepKnownCitations } from '../shared/brief.ts';
+import { errorMessage, isRecord } from '../shared/util.ts';
 
 // Workers AI helpers. Articles are summarized in small batches (one AI call per
 // batch) to stay well inside the free tier's daily neuron and subrequest limits.
 
-const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'];
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
+const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
+const isSeverity = (s: string): s is Severity => (SEVERITIES as readonly string[]).includes(s);
 
-async function chat(env, system, user, maxTokens) {
-  const out = await env.AI.run(env.AI_MODEL, {
+/** What the AI helpers need from the Worker's environment. */
+export type AiEnv = Pick<Env, 'AI' | 'AI_MODEL'>;
+
+export interface Summary {
+  summary: string;
+  severity: Severity;
+  tags: string;
+}
+
+/** An Article waiting for a Summary. */
+export interface PendingArticle {
+  title: string;
+  raw: string | null;
+}
+
+/** A summarized Article, as the Brief is written from it. */
+export interface BriefArticle {
+  id: number;
+  title: string;
+  source: string;
+  summary: string;
+  severity: string;
+  watch_hit: string | null;
+}
+
+async function chat(env: AiEnv, system: string, user: string, maxTokens: number): Promise<string> {
+  const out: unknown = await env.AI.run(env.AI_MODEL, {
     messages: [
       { role: 'system', content: system },
       { role: 'user', content: user },
@@ -14,27 +42,30 @@ async function chat(env, system, user, maxTokens) {
     max_tokens: maxTokens,
     temperature: 0.2,
   });
-  const r = out?.response ?? out;
+  const r = isRecord(out) && 'response' in out ? out.response : out;
   return typeof r === 'string' ? r : JSON.stringify(r);
 }
 
-export function extractJsonArray(text) {
+export function extractJsonArray(text: string): unknown[] | null {
   const start = text.indexOf('[');
   const end = text.lastIndexOf(']');
   if (start >= 0 && end > start) {
-    try { return JSON.parse(text.slice(start, end + 1)); } catch {}
+    try {
+      const parsed: unknown = JSON.parse(text.slice(start, end + 1));
+      return Array.isArray(parsed) ? parsed : null;
+    } catch { /* fall through to salvaging */ }
   }
   // Salvage: parse each {...} object on its own (handles a cut-off or broken entry).
-  const objs = [];
+  const objs: unknown[] = [];
   for (const m of text.match(/\{[^{}]*\}/g) || []) {
-    try { objs.push(JSON.parse(m)); } catch {}
+    try { objs.push(JSON.parse(m)); } catch { /* skip a broken entry */ }
   }
   return objs.length ? objs : null;
 }
 
 // Small models like to copy the input labels; strip them for a clean brief.
 // A trailing "(#id)" citation is kept on purpose: the app turns it into a link.
-export function cleanDigest(text) {
+export function cleanDigest(text: string): string {
   return text.split('\n').map((l) => l
     .replace(/^(\s*[-*•]\s*)#\d+\s+/, '$1')
     .replace(/^(\s*[-*•]\s*)((\[[^\]]*\]|\*\*)\s*)+/, '$1')
@@ -42,13 +73,13 @@ export function cleanDigest(text) {
     .join('\n').trim();
 }
 
-function fallback(item) {
-  const first = (item.raw || item.title).split(/(?<=[.!?])\s/)[0];
+function fallback(item: PendingArticle): Summary {
+  const first = (item.raw || item.title).split(/(?<=[.!?])\s/)[0] ?? '';
   return { summary: first.slice(0, 280), severity: 'info', tags: '' };
 }
 
-/** items: [{title, raw}] -> [{summary, severity, tags}] (same order). */
-export async function summarizeBatch(env, items) {
+/** One Summary per Article, in the same order. */
+export async function summarizeBatch(env: AiEnv, items: PendingArticle[]): Promise<Summary[]> {
   const system =
     'You are a security analyst writing for a website owner. For each article, write a ' +
     '1-2 sentence plain-English summary that says what happened and who/what is affected, ' +
@@ -63,32 +94,32 @@ export async function summarizeBatch(env, items) {
     .join('\n\n');
 
   // Up to 2 tries; keep whichever reply gave the most usable entries.
-  let parsed = null;
+  let parsed: unknown[] | null = null;
   for (let attempt = 0; attempt < 2 && (parsed?.length ?? 0) < items.length; attempt++) {
     try {
       const got = extractJsonArray(await chat(env, system, user, 180 * items.length));
       if ((got?.length ?? 0) < items.length) console.log(`AI batch: parsed ${got?.length ?? 0}/${items.length}`);
       if ((got?.length ?? 0) > (parsed?.length ?? 0)) parsed = got;
     } catch (e) {
-      console.log('AI batch failed:', e.message);
+      console.log('AI batch failed:', errorMessage(e));
     }
   }
 
-  return items.map((it, i) => {
-    const r = Array.isArray(parsed) ? parsed.find((p) => p && p.i === i) ?? parsed[i] : null;
-    if (!r || typeof r.summary !== 'string' || !r.summary.trim()) return fallback(it);
+  return items.map((it, i): Summary => {
+    const r = parsed ? (parsed.find((p) => isRecord(p) && p.i === i) ?? parsed[i]) : null;
+    if (!isRecord(r) || typeof r.summary !== 'string' || !r.summary.trim()) return fallback(it);
     const sev = String(r.severity || '').toLowerCase();
+    const tags: unknown[] = Array.isArray(r.tags) ? r.tags : String(r.tags || '').split(',');
     return {
       summary: r.summary.trim().slice(0, 600),
-      severity: SEVERITIES.includes(sev) ? sev : 'info',
-      tags: (Array.isArray(r.tags) ? r.tags : String(r.tags || '').split(','))
-        .map((t) => String(t).trim().toLowerCase()).filter(Boolean).slice(0, 3).join(','),
+      severity: isSeverity(sev) ? sev : 'info',
+      tags: tags.map((t) => String(t).trim().toLowerCase()).filter(Boolean).slice(0, 3).join(','),
     };
   });
 }
 
 /** Writes the morning brief from already-summarized items (each needs an id). */
-export async function writeDigest(env, items, watchKeywords) {
+export async function writeDigest(env: AiEnv, items: BriefArticle[], watchKeywords: string): Promise<string> {
   const shown = items.slice(0, 45);
   const lines = shown.map((it) =>
     `- #${it.id} [${it.severity}]${it.watch_hit ? ` [WATCH: ${it.watch_hit}]` : ''} ${it.title} (${it.source}): ${it.summary}`);
@@ -108,7 +139,7 @@ export async function writeDigest(env, items, watchKeywords) {
       return keepKnownCitations(cleanDigest(text), new Set(shown.map((it) => it.id)));
     }
   } catch (e) {
-    console.log('AI digest failed:', e.message);
+    console.log('AI digest failed:', errorMessage(e));
   }
   // Fallback: no AI, still useful. Every bullet cites its own article.
   const top = items.filter((i) => i.watch_hit || ['critical', 'high'].includes(i.severity)).slice(0, 4);
