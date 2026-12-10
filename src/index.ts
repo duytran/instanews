@@ -5,6 +5,9 @@ import { compileWatch, validateEntries } from './watch.ts';
 import { loadWatch, saveWatch, rematchRecent } from './watch-store.ts';
 import { citationsToUrls } from '../shared/brief.ts';
 import { errorMessage, isRecord } from '../shared/util.ts';
+import type {
+  ApiError, Brief, DigestReply, ItemsReply, Article, RunReply, StepReport, WatchReply, WatchSaveReply,
+} from '../shared/types.ts';
 
 // One "source" is collected per step so each Worker run stays tiny
 // (the free plan allows 10 ms CPU per run; network waiting doesn't count).
@@ -12,7 +15,14 @@ const AI_BATCH = 6;
 const KEEP_DAYS = 30;
 const SEV_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 
-const json = (data: unknown, status = 200): Response =>
+// The columns of an Article, typed against the shared shape so renaming a field there breaks this list.
+const ARTICLE_COLUMNS: Record<keyof Article, true> = {
+  id: true, url: true, title: true, source: true, published: true, summary: true,
+  severity: true, tags: true, watch_hit: true,
+};
+const ARTICLE_SELECT = Object.keys(ARTICLE_COLUMNS).join(', ');
+
+const json = (data: DigestReply | ItemsReply | WatchReply | WatchSaveReply | RunReply | ApiError, status = 200): Response =>
   new Response(JSON.stringify(data), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
@@ -119,15 +129,7 @@ async function notifyTelegram(env: Env, digest: BriefResult): Promise<void> {
 }
 
 /** What one pipeline step reports. Only the fields of the step that ran are set. */
-export interface StepResult {
-  step: number;
-  source?: string;
-  added?: number;
-  summarized?: number;
-  error?: string | null;
-  digest?: string;
-  count?: number;
-  next: number | null;
+export interface StepResult extends StepReport {
   /** Internal: the Brief, for Telegram. Never sent to API callers. */
   digestObj?: BriefResult;
 }
@@ -161,10 +163,10 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (p === '/api/digest') {
     const day = url.searchParams.get('day');
     const row = day
-      ? await env.DB.prepare('SELECT * FROM digests WHERE day = ?').bind(day).first()
-      : await env.DB.prepare('SELECT * FROM digests ORDER BY day DESC LIMIT 1').first();
+      ? await env.DB.prepare('SELECT * FROM digests WHERE day = ?').bind(day).first<Brief>()
+      : await env.DB.prepare('SELECT * FROM digests ORDER BY day DESC LIMIT 1').first<Brief>();
     const { results: days } = await env.DB.prepare(
-      'SELECT day, item_count FROM digests ORDER BY day DESC LIMIT 14').all();
+      'SELECT day, item_count FROM digests ORDER BY day DESC LIMIT 14').all<DigestReply['days'][number]>();
     return json({ digest: row, days, watch: (await loadWatch(env)).map((e) => e.name) });
   }
 
@@ -182,9 +184,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       from = new Date(Date.now() - 48 * 3600e3).toISOString();
     }
     const { results } = await env.DB.prepare(
-      `SELECT id, url, title, source, published, summary, severity, tags, watch_hit FROM items
+      `SELECT ${ARTICLE_SELECT} FROM items
        WHERE COALESCE(published, fetched_at) BETWEEN ? AND ?
-       ORDER BY COALESCE(published, fetched_at) DESC LIMIT 200`).bind(from, to).all();
+       ORDER BY COALESCE(published, fetched_at) DESC LIMIT 200`).bind(from, to).all<Article>();
     return json({ items: results });
   }
 
@@ -208,8 +210,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const step = Number(url.searchParams.get('step') || 0);
     if (!Number.isInteger(step) || step < 0 || step > DIGEST_STEP) return json({ error: 'bad step' }, 400);
     const r = await runStep(env, step);
-    delete r.digestObj;
-    return json({ ...r, total: DIGEST_STEP + 1 });
+    const { digestObj: _internal, ...report } = r;
+    return json({ ...report, total: DIGEST_STEP + 1 });
   }
 
   return json({ error: 'not found' }, 404);

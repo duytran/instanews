@@ -1,32 +1,8 @@
 import { parseBrief, citationsToUrls } from '../shared/brief.ts';
 import { errorMessage } from '../shared/util.ts';
-
-// ---- API shapes (ticket #12 moves these to shared code) ---------------------------
-
-interface Item {
-  id: number;
-  url: string;
-  title: string;
-  source: string;
-  published: string | null;
-  summary: string | null;
-  severity: string | null;
-  tags: string | null;
-  watch_hit: string | null;
-}
-interface Digest { day: string; body: string; item_count: number; created_at: string }
-interface DigestReply { digest: Digest | null; days: { day: string; item_count: number }[]; watch: string[] }
-interface ItemsReply { items: Item[] }
-interface WatchEntry { id: number | null; name: string; aliases: string[] }
-interface RunReply {
-  total: number;
-  next: number | null;
-  source?: string;
-  added?: number;
-  summarized?: number;
-  error?: string | null;
-}
-interface ApiError { error?: string }
+import type {
+  Article, Brief, DigestReply, ItemsReply, RunReply, WatchReply, WatchSaveRequest, ApiError,
+} from '../shared/types.ts';
 
 type Filter = 'all' | 'watch' | 'urgent' | 'kev';
 const isFilter = (v: string | undefined): v is Filter =>
@@ -43,7 +19,7 @@ function $<T extends HTMLElement = HTMLElement>(selector: string, root: ParentNo
 const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
 
-const state: { day: string | null; items: Item[]; filter: Filter; digest: Digest | null } = {
+const state: { day: string | null; items: Article[]; filter: Filter; digest: Brief | null } = {
   day: null, items: [], filter: 'all', digest: null,
 };
 
@@ -125,7 +101,7 @@ function renderBrief(): void {
 
 // ---- News list ----------------------------------------------------------------
 
-function filtered(): Item[] {
+function filtered(): Article[] {
   const f = state.filter;
   return state.items.filter((it) =>
     f === 'all' ? true :
@@ -137,7 +113,7 @@ function filtered(): Item[] {
 const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 
 function renderList(): void {
-  const rank = (it: Item): number => SEVERITY_RANK[it.severity ?? ''] ?? 5;
+  const rank = (it: Article): number => SEVERITY_RANK[it.severity ?? ''] ?? 5;
   const items = filtered().sort((a, b) =>
     (b.watch_hit ? 1 : 0) - (a.watch_hit ? 1 : 0) ||
     rank(a) - rank(b) ||
@@ -267,7 +243,7 @@ function stackRow(name = '', aliases = ''): HTMLDivElement {
 
 $('#stack-btn').onclick = async () => {
   try {
-    const { entries } = await getJSON<{ entries: WatchEntry[] }>('/api/watch');
+    const { entries } = await getJSON<WatchReply>('/api/watch');
     $('#stack-rows').replaceChildren(...entries.map((e) => stackRow(e.name, e.aliases.join(', '))));
     $('#stack-error').hidden = true;
     stackDlg.showModal();
@@ -284,7 +260,7 @@ $<HTMLFormElement>('#stack-form').onsubmit = async (e) => {
   const fail = (msg: string): void => { err.textContent = msg; err.hidden = false; };
   const token = await ensureToken();
   if (!token) return;
-  const entries = [...document.querySelectorAll('.stack-row')]
+  const entries: WatchSaveRequest['entries'] = [...document.querySelectorAll('.stack-row')]
     .map((row) => {
       const [n, a] = row.querySelectorAll('input');
       return { name: n?.value ?? '', aliases: a?.value ?? '' };
@@ -295,7 +271,7 @@ $<HTMLFormElement>('#stack-form').onsubmit = async (e) => {
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify({ entries }),
   });
-  const j = (await r.json().catch(() => ({}))) as ApiError;
+  const j = (await r.json().catch(() => ({}))) as Partial<ApiError>;
   if (r.status === 401) { setToken(''); return fail('Wrong admin token. Try again.'); }
   if (!r.ok) return fail(j.error || `HTTP ${r.status}`);
   setToken(token);
