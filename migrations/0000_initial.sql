@@ -1,3 +1,4 @@
+-- The tables as they were before Topics. Safe to run on a database that already has them (IF NOT EXISTS).
 CREATE TABLE IF NOT EXISTS items (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   url         TEXT NOT NULL UNIQUE,

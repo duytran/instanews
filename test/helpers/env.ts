@@ -27,7 +27,7 @@ export function makeEnv(overrides: Partial<Env> = {}): Env {
     TZ_OFFSET_HOURS: '0',
     WATCH_KEYWORDS: '',
     SUMMARIES_PER_RUN: '18',
-    APP_URL: '',
+    MAX_TOPICS: '5',
     ADMIN_TOKEN: 'secret',
     ...overrides,
   };

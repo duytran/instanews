@@ -16,15 +16,15 @@
 
   // D1 database. Run `npx wrangler d1 create instanews` and paste the id here.
   "d1_databases": [
-    { "binding": "DB", "database_name": "instanews", "database_id": "REPLACE_WITH_YOUR_D1_ID" }
+    { "binding": "DB", "database_name": "instanews", "database_id": "REPLACE_WITH_YOUR_D1_ID", "migrations_dir": "migrations" }
   ],
 
-  // Cron is in UTC. 22:00-22:55 UTC: collect one source every 5 min.
-  // 23:00 UTC (= 06:00 in UTC+7): write the morning brief and send it.
-  // If you change these, change the "0 23 * * *" check in src/index.ts too.
-  "triggers": { "crons": ["*/5 22 * * *", "0 23 * * *"] },
+  // Cron is in UTC. 22:00-22:58 UTC: every 2 min, collect the next Source not yet collected today.
+  // 23:00 UTC (= 06:00 in UTC+7): write the morning brief.
+  // If you change the second one, change the "0 23 * * *" check in src/index.ts too.
+  "triggers": { "crons": ["*/2 22 * * *", "0 23 * * *"] },
 
-  // Secrets (ADMIN_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID) are set with `wrangler secret put` or in
+  // Secrets (ADMIN_TOKEN) is set with `wrangler secret put` or in
   // .dev.vars. They are typed by hand in src/env.d.ts, so `wrangler types` must not infer them from
   // whatever .dev.vars happens to hold on one machine: an empty list turns that inference off.
   "secrets": { "required": [] },
@@ -32,11 +32,11 @@
   "vars": {
     "TZ_OFFSET_HOURS": "7",
     "AI_MODEL": "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
-    // Words that matter to YOUR site. Matching news is pinned to the top and flagged.
+    // First-run default for the Security Topic's Watch list (edit it in the app afterwards).
     "WATCH_KEYWORDS": "wordpress,nginx,apache,php,cloudflare,node.js,npm,openssl,linux,mysql,chrome",
     // Max articles summarized per run (keeps AI usage well inside the free tier).
     "SUMMARIES_PER_RUN": "18",
-    // Your deployed URL, added to the Telegram message (optional).
-    "APP_URL": ""
+    // Most Topics the app allows (each one costs AI calls on the free plan).
+    "MAX_TOPICS": "5"
   }
 }
