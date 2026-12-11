@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { ensureSeeded, loadTopics, nextSource, remainingSources, markCollected, resetCollected } from '../src/topics.ts';
+import { ensureSeeded, loadTopics, nextSource, remainingSources, markCollected, resetCollected, saveTopics } from '../src/topics.ts';
 import { makeEnv, present } from './helpers/env.ts';
 
 test('the first load seeds Security and AI with their Sources, once', async () => {
@@ -53,4 +53,31 @@ test('a failed Source counts once per morning in fail_streak', async () => {
   expect(await streak()).toBe(2);
   await markCollected(env, src.id, '2026-12-13', true);
   expect(await streak()).toBe(0);
+});
+
+test('a failure while seeding seeds nothing, so the next request starts again', async () => {
+  const real = makeEnv();
+  // A database that rejects one of the statements, as an unmigrated database would.
+  const failing = {
+    ...real,
+    DB: new Proxy(real.DB, {
+      get(target, prop) {
+        if (prop !== 'prepare') return Reflect.get(target, prop).bind?.(target) ?? Reflect.get(target, prop);
+        return (sql: string) => target.prepare(sql.startsWith('UPDATE watch_entries') ? 'UPDATE no_such_table SET x = 1' : sql);
+      },
+    }),
+  } as Env;
+  await expect(ensureSeeded(failing)).rejects.toThrow();
+  const n = await real.DB.prepare('SELECT COUNT(*) AS n FROM topics').first<{ n: number }>();
+  expect(n?.n).toBe(0);
+  await ensureSeeded(real);
+  expect((await loadTopics(real)).map((t) => t.name)).toStrictEqual(['Security', 'AI']);
+});
+
+test('removing a starter Topic is permanent: it is not seeded again', async () => {
+  const env = makeEnv();
+  await ensureSeeded(env);
+  const security = present((await loadTopics(env))[0]);
+  await saveTopics(env, [{ id: security.id, name: 'Security', focus: '', sources: [], watch: [] }]);
+  expect((await loadTopics(env)).map((t) => t.name)).toStrictEqual(['Security']);
 });

@@ -1,13 +1,13 @@
 # InstaNews
 
-A personal, $0 Cloudflare app that collects security news every morning from RSS feeds and the
-CISA exploited-vulnerabilities list, summarizes it with Workers AI, and shows a morning brief in a
-mobile PWA (optionally pushed to Telegram). See `README.md` for deploy steps.
+A personal, $0 Cloudflare app that collects news on the owner's Topics (Security and AI to start) every
+morning from RSS feeds (and CISA's exploited-vulnerabilities list for Security), summarizes it with
+Workers AI, and shows one morning Brief with a section per Topic in a mobile PWA. See `README.md` for deploy steps.
 
-- `src/` — the Worker (TypeScript): `feeds.ts` (sources + parsing), `ai.ts` (summaries + brief), `index.ts` (pipeline, cron, API), `watch*.ts` (Watch list); `env.d.ts` types the secrets
+- `src/` — the Worker (TypeScript): `feeds.ts` (RSS parsing), `topics.ts` (Topics, Sources, starter data), `collect.ts` (collect the next due Source), `summarize.ts` + `ai.ts` (Summaries), `brief-build.ts` (the Brief per Topic), `index.ts` (phases, cron, API), `watch*.ts` (Watch lists per Topic); `env.d.ts` types the secrets
 - `web/` — the PWA source (TypeScript: `app.ts`, `sw.ts`); `shared/` — code the Worker and the PWA both import
 - `public/` — files the Worker serves: static HTML/CSS/icons are committed, `app.js` and `sw.js` are esbuild output (gitignored)
-- `schema.sql` — D1 tables; `wrangler.jsonc` — bindings, crons, settings, and the PWA build hook
+- `schema.sql` — D1 tables (`migrations/` holds the one-off `ALTER`s for databases older than Topics); `wrangler.jsonc` — bindings, crons, settings, and the PWA build hook
 - `npm test` — Vitest inside the Workers runtime with a real local D1 (`vitest.config.ts`, `wrangler.test.jsonc`); `npm run dev` — local Worker + PWA build (Workers AI calls go to the real account)
 - `npm run typecheck` — strict `tsc` over the PWA, the Worker and the tests (no `any`); `npm run build` — build the PWA into `public/`
 - `npm run types` — regenerate `worker-configuration.d.ts` (the `Env` type) after editing `wrangler.jsonc`; never import named non-function exports from `src/index.ts` (Cloudflare rejects them)

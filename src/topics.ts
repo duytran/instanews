@@ -1,6 +1,6 @@
 import { CISA_KEV_URL } from './feeds.ts';
 import { entriesFromKeywords } from './watch.ts';
-import { loadWatch, rematchRecent, watchStatements } from './watch-store.ts';
+import { rematchRecent, watchStatements } from './watch-store.ts';
 import type { TopicInput } from './topic-config.ts';
 import type { Scale, SourceInfo, TopicConfig, TopicSummary, WatchInput } from '../shared/types.ts';
 
@@ -56,32 +56,38 @@ const toSummary = (r: TopicRow): TopicSummary => ({
 
 /**
  * Creates the starter Topics the first time the `topics` table is empty. Articles and Watch entries that
- * existed before Topics (no topic_id) go to Security; Security's Watch list then falls back to WATCH_KEYWORDS.
+ * existed before Topics (no topic_id) go to Security; with no older Watch list, Security's falls back to
+ * WATCH_KEYWORDS. Everything is one D1 batch, which is atomic: if a statement fails (for example the
+ * database was not migrated), nothing is seeded, and the next request tries again from the start.
  */
 export async function ensureSeeded(env: Env): Promise<void> {
   const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM topics').first<{ n: number }>();
   if (row && row.n > 0) return;
+  const older = await env.DB.prepare('SELECT COUNT(*) AS n FROM watch_entries').first<{ n: number }>();
   const insTopic = env.DB.prepare('INSERT OR IGNORE INTO topics (slug, name, focus, scale, position) VALUES (?, ?, ?, ?, ?)');
-  const insSource = env.DB.prepare('INSERT INTO sources (topic_id, name, url, kind, position) VALUES (?, ?, ?, ?, ?)');
-  for (const [position, t] of STARTER_TOPICS.entries()) {
-    await insTopic.bind(t.slug, t.name, t.focus, t.scale, position).run();
-    const topic = await env.DB.prepare('SELECT id FROM topics WHERE slug = ?').bind(t.slug).first<{ id: number }>();
-    if (!topic) throw new Error(`could not seed topic ${t.slug}`);
+  const insSource = env.DB.prepare(
+    'INSERT INTO sources (topic_id, name, url, kind, position) SELECT id, ?, ?, ?, ? FROM topics WHERE slug = ?');
+  const insWatch = env.DB.prepare(
+    'INSERT INTO watch_entries (name, aliases, position, topic_id) SELECT ?, ?, ?, id FROM topics WHERE slug = ?');
+  const statements: D1PreparedStatement[] = STARTER_TOPICS.map((t, i) => insTopic.bind(t.slug, t.name, t.focus, t.scale, i));
+  for (const t of STARTER_TOPICS) {
     const sources = [
       ...t.feeds.map((f) => ({ ...f, kind: 'rss' })),
       ...(t.cisa ? [{ name: 'CISA KEV', url: CISA_KEV_URL, kind: 'cisa' }] : []),
     ];
-    await env.DB.batch(sources.map((s, i) => insSource.bind(topic.id, s.name, s.url, s.kind, i)));
-    let watch: readonly WatchInput[] = t.watch;
+    statements.push(...sources.map((src, i) => insSource.bind(src.name, src.url, src.kind, i, t.slug)));
     if (t.slug === 'security') {
-      await env.DB.batch([
-        env.DB.prepare('UPDATE items SET topic_id = ? WHERE topic_id IS NULL').bind(topic.id),
-        env.DB.prepare('UPDATE watch_entries SET topic_id = ? WHERE topic_id IS NULL').bind(topic.id),
-      ]);
-      watch = (await loadWatch(env, topic.id)).length ? [] : entriesFromKeywords(env.WATCH_KEYWORDS);
+      statements.push(
+        env.DB.prepare("UPDATE items SET topic_id = (SELECT id FROM topics WHERE slug = 'security') WHERE topic_id IS NULL"),
+        env.DB.prepare("UPDATE watch_entries SET topic_id = (SELECT id FROM topics WHERE slug = 'security') WHERE topic_id IS NULL"),
+      );
     }
-    if (watch.length) await env.DB.batch(watchStatements(env, topic.id, watch));
+    const watch: readonly WatchInput[] = t.slug === 'security'
+      ? (older?.n ? [] : entriesFromKeywords(env.WATCH_KEYWORDS))
+      : t.watch;
+    statements.push(...watch.map((w, i) => insWatch.bind(w.name, w.aliases.join(','), i, t.slug)));
   }
+  await env.DB.batch(statements);
 }
 
 /** Every Topic with its Sources and Watch list, in display order. */

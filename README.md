@@ -1,22 +1,26 @@
-# InstaNews – morning security brief
+# InstaNews – morning brief
 
-A $0 Cloudflare app that collects security news every morning, has AI summarize it,
-flags anything that touches **your** stack, and shows it in a mobile PWA (optionally
-also sends it to Telegram).
+A $0 Cloudflare app that collects news on the **Topics** you follow (Security and AI to start) every
+morning, has AI summarize it, flags anything that touches **your** things, and shows one Brief with a
+section per Topic in a mobile PWA.
 
 ```
-22:00–22:55 UTC  cron, every 5 min: fetch 1 source → store in D1 → AI summarize new items
-23:00 UTC        cron: AI writes the brief (ACT NOW / WORTH KNOWING) → optional Telegram
+22:00–22:58 UTC  cron, every 2 min: collect the next Source not yet collected today
+                 → store in D1 → AI summarize new items
+23:00 UTC        cron: AI writes the Brief, one section per Topic (ACT NOW / WORTH KNOWING)
                  (23:00 UTC = 06:00 in UTC+7)
 anytime          PWA reads /api/digest and /api/items; refresh button runs all steps now
 ```
+
+A **Topic** has a name, its **Sources** (RSS or Atom feed URLs you paste), a **Watch list** and a
+one-line focus that tells the AI what matters to you. You edit Topics in the app.
 
 **Why it isn't blocked:** it reads the sites' **RSS feeds** (made for machines) and the CISA
 Known Exploited Vulnerabilities list. It never scrapes article pages.
 
 **Why it stays free:** Workers free plan (100k requests/day, 10 ms CPU per run), D1 free (5 GB),
-Workers AI free (10,000 neurons/day; one day here uses roughly 200–500). The morning job is split into
-one source per run so each run stays tiny.
+Workers AI free (10,000 neurons/day; a day with two Topics should use well under that). The morning job
+is split into one Source per run so each run stays tiny, and `MAX_TOPICS` caps the AI work.
 
 ## Deploy (about 5 minutes)
 
@@ -32,45 +36,41 @@ npm run deploy
 Open the `https://instanews.<you>.workers.dev` URL on your phone → browser menu →
 **Add to Home Screen**. Tap the ⟳ button once (it asks for ADMIN_TOKEN) to fill it right away.
 
+**Upgrading an existing deployment** (one created before Topics): run `npm run db:migrate` once, then
+`npm run db:init`. Your Watch list and old Articles move to the Security Topic. A new deployment only
+needs `npm run db:init`; do not run the migration on it. For a local database made before Topics, use
+`npm run db:migrate:local` and then `npm run db:init:local`.
+
 ## Customize
 
-All in `wrangler.jsonc` → `vars` (redeploy after editing):
+Vars in `wrangler.jsonc` → `vars` (redeploy after editing):
 
 | var | what |
 |---|---|
-| `WATCH_KEYWORDS` | first-time default for your stack, e.g. `wordpress,nginx,php,laravel`. Once you save a list in the app (the layers button), the app's list is used instead and this var is ignored. |
+| `WATCH_KEYWORDS` | first-time default for the Security Topic's Watch list, e.g. `wordpress,nginx,php`. Ignored once Topics exist. |
 | `TZ_OFFSET_HOURS` | your UTC offset, used for the day label |
 | `AI_MODEL` | any Workers AI text model |
 | `SUMMARIES_PER_RUN` | cap on AI work per run |
+| `MAX_TOPICS` | most Topics the app allows (each costs AI calls) |
 
-- **Sources:** edit `FEEDS` in `src/feeds.ts`. Anything with an RSS/Atom feed works.
+- **Topics, Sources and Watch lists:** edit them in the app (`GET /api/topics`, `PUT /api/topics` with
+  the admin token). The starter Sources are in `src/topics.ts`. Anything with an RSS/Atom feed works.
 - **Time:** edit `triggers.crons` (UTC). If you change `"0 23 * * *"`, change the same string in
   `scheduled()` in `src/index.ts`.
 
-### My stack (Watch list)
+### Watch list
 
-Tap the layers button in the app to choose the technologies you follow. Each entry has a **name** (shown
-on the ⚑ chip) and **match phrases**. Matching is whole-word and ignores case. Examples:
+Each Topic has a Watch list of entries with a **name** (shown on the ⚑ chip) and **match phrases**.
+Matching is whole-word and ignores case. Examples:
 
 | Name | Match phrases |
 |---|---|
 | Node.js | `node.js, nodejs, node js` |
 | Render | `render.com, render hosting` |
-| Medusa | `medusa, medusajs` |
+| Claude | `claude, anthropic` |
 
 For a name that is also a common word, use specific phrases (`render.com`, not `render`). Saving asks for
 your admin token the first time; stories from the last 3 days are re-checked right away.
-
-**Upgrading an existing deployment:** run `npm run db:init` once more. It only creates the new
-`watch_entries` table (everything else already exists), so it is safe to repeat.
-
-## Telegram (optional, free push to your phone)
-
-1. In Telegram, message **@BotFather** → `/newbot` → copy the token.
-2. Send any message to your new bot, then open
-   `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id`.
-3. `npx wrangler secret put TELEGRAM_BOT_TOKEN` and `npx wrangler secret put TELEGRAM_CHAT_ID`.
-4. Set `APP_URL` in `wrangler.jsonc` to your workers.dev URL so the message links back.
 
 ## Local dev
 

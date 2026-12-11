@@ -8,6 +8,16 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Added
 
+- **Topics.** The Brief has one section per Topic, starting with **Security** and **AI**. A Topic has its
+  own Sources (RSS or Atom feed URLs you paste), its own Watch list, and a one-line focus that tells the
+  AI what matters to you. Topics are saved with `GET /api/topics` and `PUT /api/topics` (admin token).
+  The starter Sources are seeded the first time the app runs.
+- **Importance for other Topics.** Articles in Topics other than Security are rated must-read,
+  good-to-know or skip; Security keeps critical, high, medium, low and info.
+- **Honest Brief status.** When a Source fails or Summaries are still waiting, the Brief says so. A Source
+  that failed 3 mornings in a row is flagged.
+- The same story from two Sources of a Topic is stored once, with the other Sources listed.
+- Briefs and Articles are kept for 30 days, and `GET /api/digest` lists the last 30 Briefs.
 - **Tappable Brief lines.** Every bullet in Act now and Worth knowing links to the Article it is about,
   with its Source and Severity shown beneath. Share on the Brief and the Telegram message carry the
   real Article URLs. Bullets without a link, and Briefs from before this change, still read as plain
@@ -22,6 +32,15 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Changed
 
+- **Deployers must act:** on an existing database run `npm run db:migrate` once, then `npm run db:init`
+  (a new database only needs `npm run db:init`). Your Watch list and old Articles move to the Security
+  Topic, and Briefs from before Topics are shown as Security.
+- The Morning run collects the next Source not yet collected today, on a tick every 2 minutes
+  (`*/2 22 * * *`), instead of one fixed Source per tick. The Brief is still written at 23:00 UTC.
+- `POST /api/run` takes `?phase=collect` (repeat until `remaining` is 0; `&reset=1` starts the day
+  again) or `?phase=digest`, instead of `?step=N`. `GET /api/digest` returns a `sections` list.
+- `GET /api/watch` and `PUT /api/watch` are replaced by `/api/topics`: each Topic has its own Watch list.
+- `WATCH_KEYWORDS` only seeds the Security Topic's Watch list the first time the app runs.
 - Existing deployments must run `npm run db:init` once to create the new `watch_entries` table.
   ([#7](https://github.com/duytran/instanews/pull/7))
 - The Watch list no longer comes from `WATCH_KEYWORDS` once you have saved a list in the app.
@@ -41,6 +60,12 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
   4.171.1 → 4.172.1. After you deploy, tap the refresh button once and check that summaries and the Brief
   still come out: the summarising and Brief code could not be run locally against the new date, because
   `npm run dev` needs a Cloudflare login for Workers AI. ([#23](https://github.com/duytran/instanews/pull/23))
+
+### Removed
+
+- **Telegram.** The Brief is no longer sent to Telegram, and the `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+  and `APP_URL` settings are no longer read. The code is easy to add back as a delivery option.
+- The `FEEDS` list in `src/feeds.ts`: Sources now belong to Topics and are edited in the app.
 
 ### Internal
 
