@@ -1,14 +1,22 @@
 # InstaNews
 
-A personal morning security news service for one website owner: it gathers news, judges how much each
-story matters to their site, and delivers a short brief to their phone.
+A personal morning news service for one owner: it gathers news on their Topics, judges how much each story
+matters to them, and delivers a short brief to their phone.
 
 ## Language
+
+### Topics
+
+**Topic**:
+A subject the owner follows, such as Security or AI. A Topic has a name, its Sources, a Watch list, and a
+one-line focus that tells the AI what matters. The owner edits Topics in the app.
+_Avoid_: category, channel, feed group
 
 ### News
 
 **Source**:
-A publisher whose news InstaNews reads through a machine-readable feed.
+A publisher whose news InstaNews reads through an RSS or Atom feed the owner pasted (CISA's list is built in
+for Security). A Source belongs to one Topic.
 _Avoid_: site, provider, channel
 
 **Article**:
@@ -30,12 +38,13 @@ A one or two sentence plain-English explanation of an Article written by the AI 
 _Avoid_: description, abstract
 
 **Severity**:
-How urgent an Article is for a typical website owner: critical, high, medium, low or info.
+How urgent an Article is for its Topic. Security uses critical, high, medium, low or info; other Topics use
+must-read, good-to-know or skip.
 _Avoid_: priority, risk score
 
 **Watch list**:
-The owner's chosen entries naming the software their site runs on. Each entry has a name and one or more
-match phrases (aliases), and the owner edits the list in the app.
+The owner's chosen entries, per Topic, naming the things that matter to them. Each entry has a name and one
+or more match phrases (aliases), and the owner edits the list in the app.
 _Avoid_: stack, filter, interests
 
 **Watch match**:
@@ -45,7 +54,8 @@ _Avoid_: hit, alert
 ### Delivery
 
 **Brief**:
-The once-a-day message for one local day, split into Act now and Worth knowing.
+The once-a-day message for one local day, with one section per Topic, each split into Act now and Worth
+knowing.
 _Avoid_: digest, newsletter, report
 
 **Act now**:
