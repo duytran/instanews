@@ -180,8 +180,15 @@ step "7. Secrets"
 
 for name in "${missing_secrets[@]+"${missing_secrets[@]}"}"; do
   [ -t 0 ] || die "$name is not set, and it must be typed in a terminal." "Run: npx wrangler secret put $name"
-  echo "Type the $name (a long phrase you can type on your phone; the app asks for it once to refresh or edit Topics):"
-  wr secret put "$name" || die "Could not set $name." "Run: npx wrangler secret put $name"
+  echo "Choose the $name: a long phrase you can type on your phone (the app asks for it once to refresh or edit Topics)."
+  # Wrangler refuses to ask for a secret itself here, because this script's output is also copied into
+  # the log file. So the value is read here (hidden) and handed to Wrangler on its standard input.
+  read -r -s -p "  Enter $name: " value; echo
+  [ -n "$value" ] || die "No $name was typed." "Run: npx wrangler secret put $name"
+  read -r -s -p "  Repeat to confirm: " again; echo
+  [ "$value" = "$again" ] || die "The two entries did not match, so $name was not set." "Run: npx wrangler secret put $name"
+  printf '%s' "$value" | wr secret put "$name" >/dev/null || die "Could not set $name." "Run: npx wrangler secret put $name"
+  value="" again=""
   ok "$name set"
 done
 [ "${#missing_secrets[@]}" -gt 0 ] || ok "all secrets were already set"

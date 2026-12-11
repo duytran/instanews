@@ -47,6 +47,7 @@ case "$1 $2" in
       [ "${FAIL_MIGRATION:-0}" = 1 ] && { echo "migration failed" >&2; exit 1; }
       rm -f "$STATE"
     fi ;;
+  "secret put") cat >"$SECRET_OUT" ;;
   "d1 export") for a in "$@"; do case "$a" in --output=*) echo "-- dump" >"${a#--output=}" ;; esac; done ;;
   "d1 time-travel") echo '{"bookmark": "00000085-bookmark"}' ;;
   "deploy "*|"deploy ") echo "Deployed instanews: https://instanews.test.workers.dev" ;;
@@ -81,7 +82,7 @@ start_server() { # $1 = 1 for a server that fails the protection checks
   address="http://127.0.0.1:$(cat "$tmp/port")"
 }
 
-export CALLS="$tmp/calls" STATE="$tmp/pending" WRANGLER="$tmp/bin/wrangler" PATH="$tmp/bin:$PATH"
+export CALLS="$tmp/calls" STATE="$tmp/pending" SECRET_OUT="$tmp/secret" WRANGLER="$tmp/bin/wrangler" PATH="$tmp/bin:$PATH"
 # deploy [flags...]: runs the script in the throwaway repo with no terminal, fresh call log and pending migrations.
 deploy() { : >"$CALLS"; touch "$STATE"; (cd "$tmp/work" && scripts/deploy.sh "$@") >"$tmp/out" 2>&1 </dev/null; }
 called() { grep -q -- "$1" "$CALLS"; }
@@ -142,6 +143,40 @@ sed -i 's/REPLACE_WITH_YOUR_D1_ID/abc-123/' "$tmp/work/wrangler.jsonc"
 git -C "$tmp/work" -c user.name=t -c user.email=t@t commit -qam id
 SECRETS_JSON='[]' deploy --yes "$address"; code=$?
 [ "$code" != 0 ] && called "wrangler deploy" && grep -q "must be typed in a terminal" "$tmp/out" && pass "deploys, then asks for ADMIN_TOKEN and stops without a terminal" || fail "unexpected"
+
+# deploy_typing FIRST SECOND: runs the script in a pseudo-terminal and types the two secret entries.
+deploy_typing() {
+  : >"$CALLS"; touch "$STATE"; rm -f "$SECRET_OUT"
+  WORK="$tmp/work" ADDR="$address" FIRST="$1" SECOND="$2" OUT="$tmp/out" SECRETS_JSON='[]' python3 - <<'PY'
+import os, pty, select
+pid, fd = pty.fork()
+if pid == 0:
+    os.chdir(os.environ["WORK"])
+    os.execv("scripts/deploy.sh", ["scripts/deploy.sh", "--yes", os.environ["ADDR"]])
+buf, sent = b"", 0
+answers = [os.environ["FIRST"], os.environ["SECOND"]]
+prompts = [b"Enter ADMIN_TOKEN: ", b"Repeat to confirm: "]
+while True:
+    ready, _, _ = select.select([fd], [], [], 60)
+    if not ready: break
+    try: data = os.read(fd, 4096)
+    except OSError: break
+    if not data: break
+    buf += data
+    if sent < 2 and buf.count(prompts[sent]) > 0 and buf.rstrip().endswith(prompts[sent].rstrip()):
+        os.write(fd, (answers[sent] + "\n").encode()); sent += 1
+_, status = os.waitpid(pid, 0)
+open(os.environ["OUT"], "wb").write(buf)
+raise SystemExit(os.waitstatus_to_exitcode(status))
+PY
+}
+
+echo "A missing secret is typed in a terminal and handed to Wrangler:"
+deploy_typing "s3cret phrase" "s3cret phrase"; code=$?
+[ "$code" = 0 ] && [ "$(cat "$SECRET_OUT" 2>/dev/null)" = "s3cret phrase" ] && pass "ADMIN_TOKEN reaches Wrangler on its standard input" || { fail "the secret was not set (exit $code)"; tail -8 "$tmp/out"; }
+grep -q "s3cret" "$tmp/out" && fail "the typed secret was echoed to the terminal or the log" || pass "the typed secret is never printed"
+deploy_typing "one" "two"; code=$?
+[ "$code" != 0 ] && [ ! -e "$SECRET_OUT" ] && grep -q "did not match" "$tmp/out" && pass "two different entries set nothing" || fail "mismatched entries were accepted"
 
 echo "The live check fails when writes are not locked:"
 start_server 1
