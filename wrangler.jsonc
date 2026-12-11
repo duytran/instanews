@@ -16,7 +16,7 @@
 
   // D1 database. Run `npx wrangler d1 create instanews` and paste the id here.
   "d1_databases": [
-    { "binding": "DB", "database_name": "instanews", "database_id": "REPLACE_WITH_YOUR_D1_ID" }
+    { "binding": "DB", "database_name": "instanews", "database_id": "REPLACE_WITH_YOUR_D1_ID", "migrations_dir": "migrations" }
   ],
 
   // Cron is in UTC. 22:00-22:58 UTC: every 2 min, collect the next Source not yet collected today.
