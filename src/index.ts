@@ -1,11 +1,13 @@
 import { collectNext } from './collect.ts';
 import { summarizePending } from './summarize.ts';
 import { buildDigest } from './brief-build.ts';
-import { ensureSeeded, loadTopics, remainingSources, resetCollected } from './topics.ts';
+import { ensureSeeded, loadTopics, remainingSources, resetCollected, saveTopics } from './topics.ts';
+import { validateTopics } from './topic-config.ts';
 import { localDay } from './day.ts';
-import { errorMessage } from '../shared/util.ts';
+import { errorMessage, isRecord } from '../shared/util.ts';
 import type {
   ApiError, Article, Brief, BriefSectionData, DigestReply, ItemsReply, Phase, PhaseReport,
+  TopicsReply, TopicsSaveReply,
 } from '../shared/types.ts';
 
 // Free plan: 10 ms CPU per run. Network waiting does not count, so one tick = one Source.
@@ -17,7 +19,7 @@ const ARTICLE_COLUMNS: Record<keyof Article, true> = {
 };
 const ARTICLE_SELECT = Object.keys(ARTICLE_COLUMNS).join(', ');
 
-type Reply = DigestReply | ItemsReply | PhaseReport | ApiError;
+type Reply = DigestReply | ItemsReply | PhaseReport | TopicsReply | TopicsSaveReply | ApiError;
 
 const json = (data: Reply, status = 200): Response =>
   new Response(JSON.stringify(data), {
@@ -106,6 +108,21 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
        WHERE COALESCE(published, fetched_at) BETWEEN ? AND ?
        ORDER BY COALESCE(published, fetched_at) DESC LIMIT 200`).bind(from, to).all<Article>();
     return json({ items: results });
+  }
+
+  if (p === '/api/topics') {
+    const max = Number(env.MAX_TOPICS || 5);
+    if (req.method === 'GET') return json({ topics: await loadTopics(env), max_topics: max });
+    if (req.method === 'PUT') {
+      if (!authorized(req, env)) return json({ error: 'unauthorized' }, 401);
+      let body: unknown;
+      try { body = await req.json(); } catch { return json({ error: 'invalid JSON' }, 400); }
+      const checked = validateTopics(isRecord(body) ? body.topics : undefined, max);
+      if (!checked.ok) return json({ error: checked.error }, 400);
+      const rematched = await saveTopics(env, checked.topics);
+      return json({ topics: await loadTopics(env), max_topics: max, rematched });
+    }
+    return json({ error: 'method not allowed' }, 405);
   }
 
   if (p === '/api/run' && req.method === 'POST') {
