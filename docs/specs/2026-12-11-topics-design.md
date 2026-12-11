@@ -1,6 +1,6 @@
 # Topics: a configurable multi-topic Brief
 
-Status: draft, awaiting owner review. No code is written until this is approved.
+Status: approved by the owner on 2026-12-11; open questions settled with the defaults below.
 
 ## Why this exists
 
@@ -111,12 +111,26 @@ gets a structured body (sections per Topic) instead of one markdown blob.
 - CPU: each tick still collects one Source, so the 10 ms limit is unchanged. Re-matching Articles when
   keywords change must be tested with a few hundred rows (as in the Watch list spec).
 
-## Open questions for the owner
+## Settled with the owner's approval
 
-1. Rename **Watch list** to **Keywords**, or keep the old term per Topic?
-2. Anthropic has no RSS. Is there a feed you already use for it, or do we start without it?
-3. Is "must-read / good-to-know / skip" the right wording for non-security Topics?
-4. UI taste is deferred: do you want the MVP to ship with the plain layout, or wait for a design pass?
+1. **Watch list** keeps its name, now per Topic (no rename).
+2. Anthropic is not in the AI starter list (no RSS feed). The owner adds one in the app if one appears.
+3. Wording `must-read / good-to-know / skip` is kept for non-security Topics.
+4. The MVP ships the plain UI; a design pass comes later.
+
+## Implementation notes that refine this spec
+
+- The importance label is stored in the existing `items.severity` column. `topics.scale`
+  (`severity` or `importance`) says which set of labels a Topic uses. There is no `importance` column.
+- A Source that fails is marked collected for the day and is not retried until the next morning or a
+  Refresh. Its `fail_streak` counts failed mornings; 3 flags it in Settings.
+- `GET/PUT /api/topics` replaces `/api/watch`. A Topic's Sources and Watch entries are saved together.
+- The new Brief is stored as one `brief_sections` row per Topic per day. `digests.body` is empty for
+  new Briefs; Briefs from before this change have no sections and are shown as Security.
+- A story reported by two Sources in different Topics belongs to the Topic that stored it first
+  (`items.url` stays globally unique).
+- Saving a Topic checks that a feed address looks valid but does not fetch it; the first collection
+  reports a bad feed.
 
 ## Decisions to record as ADRs once approved
 
