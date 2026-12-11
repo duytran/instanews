@@ -8,10 +8,17 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Added
 
+- **One-command deploy.** `scripts/deploy.sh` checks the code and the Cloudflare account, backs up the
+  database to `backups/`, applies new migrations before the code that needs them, deploys, and checks
+  from outside that the app answers and its writes need the admin token (`scripts/check-live.sh`).
+  `--dry-run` changes nothing. ([ADR 0007](docs/adr/0007-deploy-script.md))
 - **Topics.** The Brief has one section per Topic, starting with **Security** and **AI**. A Topic has its
   own Sources (RSS or Atom feed URLs you paste), its own Watch list, and a one-line focus that tells the
   AI what matters to you. Topics are saved with `GET /api/topics` and `PUT /api/topics` (admin token).
   The starter Sources are seeded the first time the app runs.
+- **Topics screen.** Edit Topics, their feeds and Watch lists in the app (the layers button), filter All
+  news by Topic, and see each Topic's section in the Brief with the Topic's own labels. A Source that
+  failed 3 mornings in a row is flagged there, and a status line shows when something failed.
 - **Importance for other Topics.** Articles in Topics other than Security are rated must-read,
   good-to-know or skip; Security keeps critical, high, medium, low and info.
 - **Honest Brief status.** When a Source fails or Summaries are still waiting, the Brief says so. A Source
@@ -32,16 +39,16 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Changed
 
-- **Deployers must act:** on an existing database run `npm run db:migrate` once, then `npm run db:init`
-  (a new database only needs `npm run db:init`). Your Watch list and old Articles move to the Security
-  Topic, and Briefs from before Topics are shown as Security.
+- **Deployers must act:** update with `scripts/deploy.sh` from now on (see Added). It brings an existing
+  database up to date; your Watch list and old Articles move to the Security Topic, and Briefs from
+  before Topics are shown as Security. `npm run db:init`, `db:migrate` and `schema.sql` are gone: the
+  database is the files in `migrations/`, and `npm run db:local` applies them on your computer.
 - The Morning run collects the next Source not yet collected today, on a tick every 2 minutes
   (`*/2 22 * * *`), instead of one fixed Source per tick. The Brief is still written at 23:00 UTC.
 - `POST /api/run` takes `?phase=collect` (repeat until `remaining` is 0; `&reset=1` starts the day
   again) or `?phase=digest`, instead of `?step=N`. `GET /api/digest` returns a `sections` list.
 - `GET /api/watch` and `PUT /api/watch` are replaced by `/api/topics`: each Topic has its own Watch list.
 - `WATCH_KEYWORDS` only seeds the Security Topic's Watch list the first time the app runs.
-- Existing deployments must run `npm run db:init` once to create the new `watch_entries` table.
   ([#7](https://github.com/duytran/instanews/pull/7))
 - The Watch list no longer comes from `WATCH_KEYWORDS` once you have saved a list in the app.
   ([#7](https://github.com/duytran/instanews/pull/7))
@@ -90,7 +97,7 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 - **CI.** GitHub Actions runs `npm ci`, the type check, the tests and the build on every pull request
   and on pushes to `main`. ADR 0005 records dropping Hono and Zod from the plan, keeping Vitest, and
   skipping a linter or formatter. ([#22](https://github.com/duytran/instanews/pull/22))
-- **Tests run on Vitest inside the Workers runtime**, against a real local D1 with `schema.sql`
+- **Tests run on Vitest inside the Workers runtime**, against a real local D1 built from the files in `migrations/`
   applied, replacing `node:test` and the SQLite stand-in. Workers AI is still faked, since its binding
   is remote-only. `npm test` is now `vitest run`; test-only settings live in `wrangler.test.jsonc`.
   ([#24](https://github.com/duytran/instanews/pull/24))
