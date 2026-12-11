@@ -1,22 +1,5 @@
 import { isRecord } from '../shared/util.ts';
 
-export interface Feed {
-  name: string;
-  url: string;
-}
-
-// News sources. RSS/Atom feeds are published *for* machines, so they are not
-// blocked like normal article pages. Add or remove freely.
-export const FEEDS: Feed[] = [
-  { name: 'The Hacker News', url: 'https://feeds.feedburner.com/TheHackersNews' },
-  { name: 'BleepingComputer', url: 'https://www.bleepingcomputer.com/feed/' },
-  { name: 'Krebs on Security', url: 'https://krebsonsecurity.com/feed/' },
-  { name: 'SecurityWeek', url: 'https://www.securityweek.com/feed/' },
-  { name: 'Dark Reading', url: 'https://www.darkreading.com/rss.xml' },
-  { name: 'The Record', url: 'https://therecord.media/feed' },
-  { name: 'Cloudflare Blog', url: 'https://blog.cloudflare.com/rss/' },
-];
-
 // CISA "Known Exploited Vulnerabilities" – a JSON list of CVEs being attacked
 // right now. The most useful single source for "do I need to patch today?".
 export const CISA_KEV_URL =

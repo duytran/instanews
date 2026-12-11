@@ -11,7 +11,7 @@
   "env": {
     "test": {
       // What the Worker sees when a test goes through exports.default.fetch (no fake env, so no AI).
-      "vars": { "ADMIN_TOKEN": "secret", "WATCH_KEYWORDS": "php", "TZ_OFFSET_HOURS": "0", "AI_MODEL": "test-model", "SUMMARIES_PER_RUN": "18", "APP_URL": "" },
+      "vars": { "ADMIN_TOKEN": "secret", "WATCH_KEYWORDS": "php", "TZ_OFFSET_HOURS": "0", "AI_MODEL": "test-model", "SUMMARIES_PER_RUN": "18", "MAX_TOPICS": "5" },
       "d1_databases": [{ "binding": "DB", "database_name": "instanews-test", "database_id": "test" }]
     }
   }
