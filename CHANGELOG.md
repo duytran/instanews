@@ -55,6 +55,9 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 - The Worker failed to start under `wrangler dev` because of a non-function export from its main
   file. This never reached a deployed version. ([#5](https://github.com/duytran/instanews/pull/5))
+- `npm test` no longer fails when you have your own `.dev.vars`: the tests ignore it, so a real
+  `ADMIN_TOKEN` can't turn the Watch list API tests into 401s.
+  ([#25](https://github.com/duytran/instanews/pull/25))
 
 ## 2026-12-07
 
