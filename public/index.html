@@ -16,22 +16,24 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <img src="/icon.svg" alt="" width="28" height="28">
-      <div>
-        <h1>InstaNews</h1>
-        <p id="subtitle">Morning brief</p>
+    <div class="bar">
+      <div class="brand">
+        <img src="/icon.svg" alt="" width="28" height="28">
+        <div>
+          <h1>InstaNews</h1>
+          <p id="subtitle">Morning brief</p>
+        </div>
+      </div>
+      <div class="actions">
+        <select id="day" aria-label="Choose day"></select>
+        <button id="refresh" class="icon-btn" aria-label="Fetch news now" title="Fetch news now">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
       </div>
     </div>
-    <div class="actions">
-      <select id="day" aria-label="Choose day"></select>
-      <button id="refresh" class="icon-btn" aria-label="Fetch news now" title="Fetch news now">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-      </button>
-    </div>
+    <div id="topicbar" class="topicbar" role="group" aria-label="Topic"></div>
+    <div id="progress" class="progress" role="status" hidden><div></div><span></span></div>
   </header>
-
-  <div id="progress" class="progress" hidden><div></div><span></span></div>
 
   <main>
     <section id="brief" class="panel"></section>
@@ -59,21 +61,48 @@
     </button>
   </nav>
 
-  <dialog id="topics" aria-label="Topics">
+  <dialog id="topics" class="sheet" aria-labelledby="topics-heading">
     <form id="topics-form">
-      <h2>Topics</h2>
-      <p class="hint">Each Topic has its own feeds and Watch list. Feeds: one per line, as a web address or
-        <code>Name | address</code>. Watch list: one per line, as <code>Name = phrase, phrase</code>
+      <div class="sheet-head">
+        <h2 id="topics-heading">Topics</h2>
+        <button type="button" id="topics-close" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <p class="hint">Each Topic has its own feeds and Watch list. <b>Feeds:</b> one per line, as a web address or
+        <code>Name | address</code>. <b>Watch list:</b> one per line, as <code>Name = phrase, phrase</code>
         (whole-word, ignoring case; use <code>render.com</code> rather than <code>render</code>).</p>
       <div id="topics-rows"></div>
-      <p id="topics-error" class="error" role="alert" hidden></p>
-      <div class="dialog-actions">
-        <button type="button" id="topics-add" class="btn-ghost">Add topic</button>
-        <button type="button" id="topics-cancel" class="btn-ghost">Cancel</button>
-        <button type="submit" class="btn">Save</button>
+      <div class="sheet-foot">
+        <p id="topics-error" class="error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" id="topics-add" class="btn-ghost">Add topic</button>
+          <button type="button" id="topics-cancel" class="btn-ghost">Cancel</button>
+          <button type="submit" class="btn">Save</button>
+        </div>
       </div>
     </form>
   </dialog>
+
+  <dialog id="token-dlg" aria-labelledby="token-heading">
+    <form id="token-form">
+      <h2 id="token-heading">Admin token</h2>
+      <p class="hint">Refreshing the news and editing Topics need the token you set with
+        <code>wrangler secret put ADMIN_TOKEN</code>. Type it once; this phone remembers it.</p>
+      <label class="field" for="token-input">Token</label>
+      <div class="pw">
+        <input id="token-input" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <button type="button" id="token-show" class="btn-ghost" aria-pressed="false">Show</button>
+      </div>
+      <p id="token-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="token-cancel" class="btn-ghost">Cancel</button>
+        <button type="submit" class="btn">Continue</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="/app.js" type="module"></script>
 </body>
 </html>
