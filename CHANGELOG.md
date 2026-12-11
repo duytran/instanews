@@ -12,6 +12,9 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
   own Sources (RSS or Atom feed URLs you paste), its own Watch list, and a one-line focus that tells the
   AI what matters to you. Topics are saved with `GET /api/topics` and `PUT /api/topics` (admin token).
   The starter Sources are seeded the first time the app runs.
+- **Topics screen.** Edit Topics, their feeds and Watch lists in the app (the layers button), filter All
+  news by Topic, and see each Topic's section in the Brief with the Topic's own labels. A Source that
+  failed 3 mornings in a row is flagged there, and a status line shows when something failed.
 - **Importance for other Topics.** Articles in Topics other than Security are rated must-read,
   good-to-know or skip; Security keeps critical, high, medium, low and info.
 - **Honest Brief status.** When a Source fails or Summaries are still waiting, the Brief says so. A Source
