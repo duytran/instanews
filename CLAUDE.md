@@ -8,10 +8,10 @@ mobile PWA (optionally pushed to Telegram). See `README.md` for deploy steps.
 - `web/` — the PWA source (TypeScript: `app.ts`, `sw.ts`); `shared/` — code the Worker and the PWA both import
 - `public/` — files the Worker serves: static HTML/CSS/icons are committed, `app.js` and `sw.js` are esbuild output (gitignored)
 - `schema.sql` — D1 tables; `wrangler.jsonc` — bindings, crons, settings, and the PWA build hook
-- `npm test` — tests; `npm run dev` — local Worker + PWA build (Workers AI calls go to the real account)
+- `npm test` — Vitest inside the Workers runtime with a real local D1 (`vitest.config.ts`, `wrangler.test.jsonc`); `npm run dev` — local Worker + PWA build (Workers AI calls go to the real account)
 - `npm run typecheck` — strict `tsc` over the PWA, the Worker and the tests (no `any`); `npm run build` — build the PWA into `public/`
 - `npm run types` — regenerate `worker-configuration.d.ts` (the `Env` type) after editing `wrangler.jsonc`; never import named non-function exports from `src/index.ts` (Cloudflare rejects them)
-- Tests are `.ts` run by Node's type stripping: use erasable syntax only (no `enum`, namespaces or constructor parameter properties) and `.ts` extensions in relative imports
+- Tests are `.ts` in `test/`, run by Vitest in workerd. `test/setup.ts` applies `schema.sql` and clears the tables before each test. `wrangler.test.jsonc` has no `ai` binding (it needs a login): pass a fake with `makeEnv({ AI: aiReplying(...) })` from `test/helpers/env.ts`, or go through `exports.default.fetch` for API tests. Keep its `compatibility_date` in step with `wrangler.jsonc`.
 
 ## Constraints
 

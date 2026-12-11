@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from 'vitest';
 import { loadWatch, saveWatch, rematchRecent } from '../src/watch-store.ts';
 import { makeEnv } from './helpers/env.ts';
 
@@ -16,7 +15,7 @@ const hit = async (env: Env, id: number): Promise<string | null | undefined> =>
 
 test('loadWatch seeds from WATCH_KEYWORDS while the table is empty', async () => {
   const env = makeEnv({ WATCH_KEYWORDS: 'php, node.js' });
-  assert.deepEqual(await loadWatch(env), [
+  expect(await loadWatch(env)).toStrictEqual([
     { id: null, name: 'php', aliases: ['php'] },
     { id: null, name: 'node.js', aliases: ['node.js'] },
   ]);
@@ -29,14 +28,14 @@ test('saved entries replace the seed, keep their order, and a later save replace
     { name: 'Medusa', aliases: ['medusa'] },
   ]);
   const got = await loadWatch(env);
-  assert.deepEqual(got.map((e) => [e.name, e.aliases]), [
+  expect(got.map((e) => [e.name, e.aliases])).toStrictEqual([
     ['Render', ['render.com', 'render hosting']],
     ['Medusa', ['medusa']],
   ]);
-  assert.ok(got.every((e) => Number.isInteger(e.id)));
+  expect(got.every((e) => Number.isInteger(e.id))).toBeTruthy();
 
   await saveWatch(env, [{ name: 'Node.js', aliases: ['node.js'] }]);
-  assert.deepEqual((await loadWatch(env)).map((e) => e.name), ['Node.js']);
+  expect((await loadWatch(env)).map((e) => e.name)).toStrictEqual(['Node.js']);
 });
 
 test('rematchRecent updates recent Articles only, and only the ones that change', async () => {
@@ -47,16 +46,16 @@ test('rematchRecent updates recent Articles only, and only the ones that change'
   await addItem(env, 4, 'Medusa store bug', 'x', 'Medusa');                       // already right
   const entries = [{ name: 'Render', aliases: ['render.com'] }, { name: 'Medusa', aliases: ['medusa'] }];
 
-  assert.equal(await rematchRecent(env, entries), 2);
-  assert.equal(await hit(env, 1), 'Render');
-  assert.equal(await hit(env, 2), null);
-  assert.equal(await hit(env, 3), null);
-  assert.equal(await hit(env, 4), 'Medusa');
+  expect(await rematchRecent(env, entries)).toBe(2);
+  expect(await hit(env, 1)).toBe('Render');
+  expect(await hit(env, 2)).toBe(null);
+  expect(await hit(env, 3)).toBe(null);
+  expect(await hit(env, 4)).toBe('Medusa');
 });
 
 test('rematchRecent copes with an Article that has no Excerpt', async () => {
   const env = makeEnv();
   await addItem(env, 1, 'Medusa bug', null, null);
-  assert.equal(await rematchRecent(env, [{ name: 'Medusa', aliases: ['medusa'] }]), 1);
-  assert.equal(await hit(env, 1), 'Medusa');
+  expect(await rematchRecent(env, [{ name: 'Medusa', aliases: ['medusa'] }])).toBe(1);
+  expect(await hit(env, 1)).toBe('Medusa');
 });

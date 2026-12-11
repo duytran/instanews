@@ -1,0 +1,10 @@
+{
+  // Used only by `npm test` (vitest.config.ts). Same Worker and D1 binding as wrangler.jsonc, but no
+  // "ai" binding (it needs a Cloudflare login) and no PWA build. Keep compatibility_date in step with it.
+  "name": "instanews-test",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // What the Worker sees when a test goes through exports.default.fetch (no fake env, so no AI).
+  "vars": { "ADMIN_TOKEN": "secret", "WATCH_KEYWORDS": "php", "TZ_OFFSET_HOURS": "0", "AI_MODEL": "test-model", "SUMMARIES_PER_RUN": "18", "APP_URL": "" },
+  "d1_databases": [{ "binding": "DB", "database_name": "instanews-test", "database_id": "test" }]
+}

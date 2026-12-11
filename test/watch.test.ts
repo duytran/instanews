@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from 'vitest';
 import { compileWatch, matchWatch, entriesFromKeywords, validateEntries } from '../src/watch.ts';
 
 const stack = [
@@ -9,34 +8,34 @@ const stack = [
 ];
 
 test('matches whole words only', () => {
-  assert.equal(matchWatch(stack, 'New PHP 8 flaw'), 'PHP');
-  assert.equal(matchWatch(stack, 'phpunit tests and phishing wave'), null);
-  assert.equal(matchWatch(stack, 'Is (php) safe?'), 'PHP');
+  expect(matchWatch(stack, 'New PHP 8 flaw')).toBe('PHP');
+  expect(matchWatch(stack, 'phpunit tests and phishing wave')).toBe(null);
+  expect(matchWatch(stack, 'Is (php) safe?')).toBe('PHP');
 });
 
 test('any alias matches, and the entry name is reported, not the alias', () => {
-  assert.equal(matchWatch(stack, 'A nodejs worm'), 'Node.js');
-  assert.equal(matchWatch(stack, 'The Node.js runtime and PHP'), 'PHP,Node.js');
-  assert.equal(matchWatch(stack, 'Outage at render.com today'), 'Render');
+  expect(matchWatch(stack, 'A nodejs worm')).toBe('Node.js');
+  expect(matchWatch(stack, 'The Node.js runtime and PHP')).toBe('PHP,Node.js');
+  expect(matchWatch(stack, 'Outage at render.com today')).toBe('Render');
 });
 
 test('an ambiguous word does not match an entry that uses a specific alias', () => {
-  assert.equal(matchWatch(stack, 'A browser render bug'), null);
+  expect(matchWatch(stack, 'A browser render bug')).toBe(null);
 });
 
 test('a compiled matcher can be reused', () => {
   const match = compileWatch(stack);
-  assert.equal(match('PHP'), 'PHP');
-  assert.equal(match('PHP'), 'PHP');
-  assert.equal(match('nothing here'), null);
+  expect(match('PHP')).toBe('PHP');
+  expect(match('PHP')).toBe('PHP');
+  expect(match('nothing here')).toBe(null);
 });
 
 test('entriesFromKeywords seeds one entry per keyword', () => {
-  assert.deepEqual(entriesFromKeywords(' php, Node.js ,PHP,, '), [
+  expect(entriesFromKeywords(' php, Node.js ,PHP,, ')).toStrictEqual([
     { id: null, name: 'php', aliases: ['php'] },
     { id: null, name: 'Node.js', aliases: ['Node.js'] },
   ]);
-  assert.deepEqual(entriesFromKeywords(''), []);
+  expect(entriesFromKeywords('')).toStrictEqual([]);
 });
 
 test('validateEntries accepts arrays and comma strings and defaults aliases to the name', () => {
@@ -45,7 +44,7 @@ test('validateEntries accepts arrays and comma strings and defaults aliases to t
     { name: 'Render', aliases: 'render.com, render hosting' },
     { name: 'Medusa' },
   ]);
-  assert.deepEqual(r, {
+  expect(r).toStrictEqual({
     ok: true,
     entries: [
       { name: 'Node.js', aliases: ['node.js', 'nodejs'] },
@@ -60,15 +59,14 @@ test('validateEntries enforces the limits', () => {
     const r = validateEntries(input);
     return r.ok ? undefined : r.error;
   };
-  assert.equal(err([]), 'add at least one entry');
-  assert.equal(err('x'), 'add at least one entry');
-  assert.equal(err(Array.from({ length: 31 }, (_, i) => ({ name: `n${i}` }))), 'at most 30 entries');
-  assert.equal(err([{ name: '  ' }]), 'each name must be 1-40 characters');
-  assert.equal(err([{ name: 'x'.repeat(41) }]), 'each name must be 1-40 characters');
-  assert.equal(err([{ name: 'a,b' }]), 'names cannot contain commas');
-  assert.equal(err([{ name: 'PHP' }, { name: 'php' }]), 'duplicate name: php');
-  assert.equal(err([{ name: 'A', aliases: Array.from({ length: 11 }, (_, i) => `a${i}`) }]),
-    'at most 10 aliases per entry');
-  assert.equal(err([{ name: 'A', aliases: ['x'.repeat(41)] }]), 'each alias must be 1-40 characters');
-  assert.equal(err([{ name: 'A', aliases: ['a,b'] }]), 'aliases cannot contain commas');
+  expect(err([])).toBe('add at least one entry');
+  expect(err('x')).toBe('add at least one entry');
+  expect(err(Array.from({ length: 31 }, (_, i) => ({ name: `n${i}` })))).toBe('at most 30 entries');
+  expect(err([{ name: '  ' }])).toBe('each name must be 1-40 characters');
+  expect(err([{ name: 'x'.repeat(41) }])).toBe('each name must be 1-40 characters');
+  expect(err([{ name: 'a,b' }])).toBe('names cannot contain commas');
+  expect(err([{ name: 'PHP' }, { name: 'php' }])).toBe('duplicate name: php');
+  expect(err([{ name: 'A', aliases: Array.from({ length: 11 }, (_, i) => `a${i}`) }])).toBe('at most 10 aliases per entry');
+  expect(err([{ name: 'A', aliases: ['x'.repeat(41)] }])).toBe('each alias must be 1-40 characters');
+  expect(err([{ name: 'A', aliases: ['a,b'] }])).toBe('aliases cannot contain commas');
 });
