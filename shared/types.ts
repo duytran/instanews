@@ -60,21 +60,6 @@ export interface ItemsReply {
   items: Article[];
 }
 
-/** GET /api/watch */
-export interface WatchReply {
-  entries: WatchEntry[];
-}
-
-/** PUT /api/watch, request body */
-export interface WatchSaveRequest {
-  entries: WatchEntryDraft[];
-}
-
-/** PUT /api/watch, reply: the saved list and how many recent Articles were matched again. */
-export interface WatchSaveReply extends WatchReply {
-  rematched: number;
-}
-
 /** Any failed reply. */
 export interface ApiError {
   error: string;

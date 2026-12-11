@@ -22,24 +22,37 @@ Known Exploited Vulnerabilities list. It never scrapes article pages.
 Workers AI free (10,000 neurons/day; a day with two Topics should use well under that). The morning job
 is split into one Source per run so each run stays tiny, and `MAX_TOPICS` caps the AI work.
 
-## Deploy (about 5 minutes)
+## Deploy
+
+**First time** (about 5 minutes):
 
 ```bash
 npm install
 npx wrangler login                      # once
-npx wrangler d1 create instanews        # copy the database_id into wrangler.jsonc
-npm run db:init                         # create tables in the remote D1
-npx wrangler secret put ADMIN_TOKEN     # any long random string; protects the refresh button
-npm run deploy
+npx wrangler d1 create instanews        # copy the database_id into wrangler.jsonc, then commit it on main
+scripts/deploy.sh                       # checks, creates the tables, deploys, asks for ADMIN_TOKEN
 ```
 
-Open the `https://instanews.<you>.workers.dev` URL on your phone → browser menu →
-**Add to Home Screen**. Tap the ⟳ button once (it asks for ADMIN_TOKEN) to fill it right away.
+`ADMIN_TOKEN` is any long phrase you can type on your phone; the app asks for it once to refresh or
+edit Topics. Open the `https://instanews.<you>.workers.dev` URL on your phone → browser menu →
+**Add to Home Screen**, then tap the ⟳ button to fill it right away.
 
-**Upgrading an existing deployment** (one created before Topics): run `npm run db:migrate` once, then
-`npm run db:init`. Your Watch list and old Articles move to the Security Topic. A new deployment only
-needs `npm run db:init`; do not run the migration on it. For a local database made before Topics, use
-`npm run db:migrate:local` and then `npm run db:init:local`.
+**Every update** is the same command, from an up-to-date `main` with nothing uncommitted:
+
+```bash
+scripts/deploy.sh --dry-run             # every check, and the migrations that would run; changes nothing
+scripts/deploy.sh                       # check, back up, migrate, deploy, verify
+```
+
+It runs `npm run check`, backs up the database to `backups/` (ignored by git), applies new migrations
+**before** the code that needs them, deploys, and checks from outside that the app answers and that
+editing needs the admin token ([ADR 0007](docs/adr/0007-deploy-script.md)). It prints how to restore the
+database and how to roll the code back. `scripts/check-live.sh <address>` runs that last check on its own,
+and `scripts/test-deploy.sh` tries the script without touching Cloudflare.
+
+Database changes are the files in `migrations/`. A database created before Topics (and before this
+script) is brought up to date by the same command; your Watch list and old Articles move to the
+Security Topic. To try the migrations on your computer: `npm run db:local`.
 
 ## Customize
 
@@ -75,7 +88,7 @@ your admin token the first time; stories from the last 3 days are re-checked rig
 ## Local dev
 
 ```bash
-cp .dev.vars.example .dev.vars && npm run db:init:local
+cp .dev.vars.example .dev.vars && npm run db:local
 npm run dev          # http://localhost:8787 (Workers AI calls go to your account)
 npm test             # tests
 npm run typecheck    # strict TypeScript check of the app, the Worker and the tests
