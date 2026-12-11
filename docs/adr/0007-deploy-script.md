@@ -34,3 +34,5 @@ backup, no branch check).
   not part of `npm run check`. The script has not yet been run against the real Cloudflare account: the
   owner's first `scripts/deploy.sh --dry-run` is that test.
 - Update `scripts/deploy.sh` in the same change as anything it checks (the database name, a new secret).
+- **Amended 2026-12-11 (ADR 0008):** the script may also be run by a manual GitHub workflow. Deploying
+  automatically on every merge is still rejected.

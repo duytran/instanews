@@ -8,7 +8,7 @@ Workers AI, and shows one morning Brief with a section per Topic in a mobile PWA
 - `web/` — the PWA source (TypeScript: `app.ts`, `sw.ts`); `shared/` — code the Worker and the PWA both import
 - `public/` — files the Worker serves: static HTML/CSS/icons are committed, `app.js` and `sw.js` are esbuild output (gitignored)
 - `migrations/` — D1 changes as numbered files (`0000_initial.sql`, …): tests, `npm run db:local` and the live database all use them; never edit one that has been deployed, add the next number. `wrangler.jsonc` — bindings, crons, settings, and the PWA build hook
-- `scripts/deploy.sh` — the only way to update the live app (checks, backup, migrations, deploy, live check; ADR 0007); `scripts/test-deploy.sh` tries it with stand-ins. Update the script in the same change as anything it checks (database name, a new secret)
+- `scripts/deploy.sh` — the only way to update the live app (checks, backup, migrations, deploy, live check; ADR 0007), run by hand or by the manual `Deploy` workflow in `.github/workflows/deploy.yml` (ADR 0008); `scripts/test-deploy.sh` tries it with stand-ins. Update the script in the same change as anything it checks (database name, a new secret)
 - `npm test` — Vitest inside the Workers runtime with a real local D1 (`vitest.config.ts`, `wrangler.test.jsonc`); `npm run dev` — local Worker + PWA build (Workers AI calls go to the real account)
 - `npm run typecheck` — strict `tsc` over the PWA, the Worker and the tests (no `any`); `npm run build` — build the PWA into `public/`
 - `npm run types` — regenerate `worker-configuration.d.ts` (the `Env` type) after editing `wrangler.jsonc`; never import named non-function exports from `src/index.ts` (Cloudflare rejects them)

@@ -50,6 +50,31 @@ editing needs the admin token ([ADR 0007](docs/adr/0007-deploy-script.md)). It p
 database and how to roll the code back. `scripts/check-live.sh <address>` runs that last check on its own,
 and `scripts/test-deploy.sh` tries the script without touching Cloudflare.
 
+### Deploy from GitHub
+
+The same script can run on GitHub, started by hand and held for your approval
+([ADR 0008](docs/adr/0008-deploy-from-github.md)). Set it up once, after your first deploy from a computer:
+
+1. **Cloudflare token.** Dashboard → My Profile → API Tokens → Create Token → the template **Edit Cloudflare
+   Workers**, then add **Account → D1 → Edit**, and limit it to your account. Be aware that D1 permission
+   covers every database in the account, bakeryshop's included.
+2. **GitHub environment.** Settings → Environments → New environment `production`. Add yourself under
+   *Required reviewers* and set *Deployment branches* to `main` only.
+3. **Two secrets in that environment** (not repository secrets), typed when asked:
+
+   ```bash
+   gh secret set CLOUDFLARE_API_TOKEN  --env production --repo duytran/instanews
+   gh secret set CLOUDFLARE_ACCOUNT_ID --env production --repo duytran/instanews
+   ```
+
+4. **Run it.** Actions → Deploy → Run workflow, on `main`. Leave **dry run** ticked the first time; it needs
+   your approval, runs every check and lists the migrations, and changes nothing. Untick it to deploy.
+
+`ADMIN_TOKEN` is not stored in GitHub: set it once by hand (`npx wrangler secret put ADMIN_TOKEN`, or the
+first `scripts/deploy.sh`). This repository is public, so the run's log is public too; the database backup
+the script takes stays on the runner and is not uploaded. Your restore points are Cloudflare's Time Travel
+and the bookmark printed in the log.
+
 Database changes are the files in `migrations/`. A database created before Topics (and before this
 script) is brought up to date by the same command; your Watch list and old Articles move to the
 Security Topic. To try the migrations on your computer: `npm run db:local`.

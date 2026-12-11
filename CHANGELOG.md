@@ -8,6 +8,10 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Added
 
+- **Deploy from GitHub.** A manual `Deploy` workflow (Actions → Deploy → Run workflow) runs
+  `scripts/deploy.sh` on GitHub after a reviewer approves the `production` environment. It starts as a dry
+  run and only runs from `main`. Setup is in the README; it needs a Cloudflare token stored in that
+  environment. ([ADR 0008](docs/adr/0008-deploy-from-github.md))
 - **One-command deploy.** `scripts/deploy.sh` checks the code and the Cloudflare account, backs up the
   database to `backups/`, applies new migrations before the code that needs them, deploys, and checks
   from outside that the app answers and its writes need the admin token (`scripts/check-live.sh`).
