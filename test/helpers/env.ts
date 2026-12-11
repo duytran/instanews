@@ -28,7 +28,6 @@ export function makeEnv(overrides: Partial<Env> = {}): Env {
     WATCH_KEYWORDS: '',
     SUMMARIES_PER_RUN: '18',
     MAX_TOPICS: '5',
-    APP_URL: '',
     ADMIN_TOKEN: 'secret',
     ...overrides,
   };

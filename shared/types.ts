@@ -14,6 +14,9 @@ export interface Article {
   severity: string | null;
   tags: string | null;
   watch_hit: string | null;
+  topic_id: number;
+  /** Other Sources that reported the same story, comma separated. */
+  also_in: string | null;
 }
 
 /** One day's Brief as stored. `body` is the model's text with (#id) citations. */
@@ -22,6 +25,8 @@ export interface Brief {
   body: string;
   item_count: number;
   created_at: string;
+  /** What went wrong this morning (failed Sources, Summaries still waiting), or null. */
+  status: string | null;
 }
 
 /** An entry as the owner enters it. */
@@ -44,6 +49,8 @@ export interface WatchEntryDraft {
 /** GET /api/digest */
 export interface DigestReply {
   digest: Brief | null;
+  /** One section per Topic; empty when there is no Brief. */
+  sections: BriefSectionData[];
   days: { day: string; item_count: number }[];
   watch: string[];
 }
@@ -150,3 +157,17 @@ export interface TopicsSaveReply extends TopicsReply {
 }
 
 export type Phase = 'collect' | 'digest';
+
+/** POST /api/run: what one pipeline step did. (Replaces StepReport/RunReply once the app uses it.) */
+export interface PhaseReport {
+  phase: Phase;
+  source?: string;
+  topic?: string;
+  added?: number;
+  summarized?: number;
+  error?: string | null;
+  day?: string;
+  count?: number;
+  /** Sources still to collect today; the app keeps calling `collect` until this is 0. */
+  remaining: number;
+}
