@@ -1,6 +1,7 @@
 import { CISA_KEV_URL } from './feeds.ts';
 import { entriesFromKeywords } from './watch.ts';
-import { loadWatch, watchStatements } from './watch-store.ts';
+import { loadWatch, rematchRecent, watchStatements } from './watch-store.ts';
+import type { TopicInput } from './topic-config.ts';
 import type { Scale, SourceInfo, TopicConfig, TopicSummary, WatchInput } from '../shared/types.ts';
 
 interface Starter {
@@ -150,4 +151,67 @@ export async function markCollected(env: Env, id: number, day: string, ok: boole
 /** Makes every Source due again (used by Refresh). */
 export async function resetCollected(env: Env): Promise<void> {
   await env.DB.prepare('UPDATE sources SET collected_day = NULL').run();
+}
+
+const slugify = (name: string): string =>
+  name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'topic';
+
+function uniqueSlug(name: string, taken: ReadonlySet<string>): string {
+  const base = slugify(name);
+  let slug = base;
+  for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+  return slug;
+}
+
+/**
+ * Saves the owner's Topics as given: Topics not listed are deleted with their Sources, Watch entries and
+ * Articles; listed ones are updated (a Source is matched by URL so its failure history survives); `id: null`
+ * creates one. The built-in CISA Source is never removed. Returns how many recent Articles changed their
+ * Watch match. Several D1 batches, not one transaction: acceptable for one owner.
+ */
+export async function saveTopics(env: Env, topics: readonly TopicInput[]): Promise<number> {
+  await ensureSeeded(env);
+  const { results: existing } = await env.DB.prepare('SELECT id, slug FROM topics').all<{ id: number; slug: string }>();
+  const keep = new Set(topics.flatMap((t) => (t.id === null ? [] : [t.id])));
+  const drop = existing.filter((r) => !keep.has(r.id));
+  if (drop.length) {
+    await env.DB.batch(drop.flatMap((r) => [
+      ...['sources', 'watch_entries', 'items', 'brief_sections']
+        .map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE topic_id = ?`).bind(r.id)),
+      env.DB.prepare('DELETE FROM topics WHERE id = ?').bind(r.id),
+    ]));
+  }
+  const slugs = new Set(existing.map((r) => r.slug));
+  let rematched = 0;
+  for (const [position, t] of topics.entries()) {
+    const batch: D1PreparedStatement[] = [];
+    let id = t.id !== null && existing.some((r) => r.id === t.id) ? t.id : null;
+    if (id === null) {
+      const slug = uniqueSlug(t.name, slugs);
+      slugs.add(slug);
+      const r = await env.DB.prepare('INSERT INTO topics (slug, name, focus, scale, position) VALUES (?, ?, ?, ?, ?)')
+        .bind(slug, t.name, t.focus, 'importance', position).run();
+      id = r.meta.last_row_id;
+    } else {
+      batch.push(env.DB.prepare('UPDATE topics SET name = ?, focus = ?, position = ? WHERE id = ?')
+        .bind(t.name, t.focus, position, id));
+    }
+    const { results: have } = await env.DB.prepare('SELECT id, url, kind FROM sources WHERE topic_id = ?')
+      .bind(id).all<{ id: number; url: string; kind: string }>();
+    const wanted = new Set(t.sources.map((s) => s.url));
+    const haveUrls = new Set(have.map((s) => s.url));
+    for (const s of have) {
+      if (s.kind === 'rss' && !wanted.has(s.url)) batch.push(env.DB.prepare('DELETE FROM sources WHERE id = ?').bind(s.id));
+    }
+    for (const [i, s] of t.sources.entries()) {
+      batch.push(haveUrls.has(s.url)
+        ? env.DB.prepare('UPDATE sources SET name = ?, position = ? WHERE topic_id = ? AND url = ?').bind(s.name, i, id, s.url)
+        : env.DB.prepare('INSERT INTO sources (topic_id, name, url, kind, position) VALUES (?, ?, ?, ?, ?)')
+          .bind(id, s.name, s.url, 'rss', i));
+    }
+    batch.push(...watchStatements(env, id, t.watch));
+    await env.DB.batch(batch);
+    rematched += await rematchRecent(env, t.watch, id);
+  }
+  return rematched;
 }
