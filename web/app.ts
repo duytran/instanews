@@ -2,8 +2,8 @@ import { parseBrief, citationsToUrls } from '../shared/brief.ts';
 import { rankOf } from '../shared/rank.ts';
 import { errorMessage } from '../shared/util.ts';
 import type {
-  Article, Brief, BriefSectionData, DigestReply, ItemsReply, PhaseReport, TopicConfig, TopicsReply,
-  WatchReply, WatchSaveRequest, ApiError,
+  Article, Brief, BriefSectionData, DigestReply, ItemsReply, PhaseReport, TopicConfig, TopicDraft, TopicsReply,
+  TopicsSaveRequest, ApiError,
 } from '../shared/types.ts';
 
 type Filter = 'all' | 'watch' | 'urgent' | `topic:${number}`;
@@ -250,58 +250,106 @@ async function runAll(): Promise<void> {
 }
 $('#refresh').onclick = () => { void runAll(); };
 
-// ---- My stack (Watch list editor) ---------------------------------------------
+// ---- Topics editor ------------------------------------------------------------
 
-const stackDlg = $<HTMLDialogElement>('#stack');
+const topicsDlg = $<HTMLDialogElement>('#topics');
 
-function stackRow(name = '', aliases = ''): HTMLDivElement {
-  const row = document.createElement('div');
-  row.className = 'stack-row';
-  const n = document.createElement('input');
-  n.placeholder = 'Name, e.g. Render'; n.value = name; n.maxLength = 40; n.setAttribute('aria-label', 'Name');
-  const a = document.createElement('input');
-  a.placeholder = 'Match phrases, comma separated'; a.value = aliases; a.setAttribute('aria-label', 'Match phrases');
-  const x = document.createElement('button');
-  x.type = 'button'; x.className = 'btn-ghost'; x.textContent = 'Remove'; x.onclick = () => row.remove();
-  row.append(n, a, x);
-  return row;
+const lines = (s: string): string[] => s.split('\n').map((l) => l.trim()).filter(Boolean);
+
+function parseFeedLine(line: string): TopicDraft['sources'][number] {
+  const bar = line.indexOf('|');
+  return bar < 0 ? { name: '', url: line } : { name: line.slice(0, bar).trim(), url: line.slice(bar + 1).trim() };
 }
 
-$('#stack-btn').onclick = async () => {
+function parseWatchLine(line: string): TopicDraft['watch'][number] {
+  const eq = line.indexOf('=');
+  return eq < 0 ? { name: line, aliases: line } : { name: line.slice(0, eq).trim(), aliases: line.slice(eq + 1).trim() };
+}
+
+function field(label: string, control: HTMLInputElement | HTMLTextAreaElement): HTMLLabelElement {
+  const l = document.createElement('label');
+  l.append(label, control);
+  return l;
+}
+
+function topicBlock(t: TopicConfig | null): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'topic-edit';
+  if (t) box.dataset.id = String(t.id);
+  const name = document.createElement('input');
+  name.name = 'name'; name.value = t?.name ?? ''; name.maxLength = 40; name.placeholder = 'Topic name, e.g. AI';
+  const focus = document.createElement('input');
+  focus.name = 'focus'; focus.value = t?.focus ?? ''; focus.maxLength = 200;
+  focus.placeholder = 'What matters to you in this Topic?';
+  const feeds = document.createElement('textarea');
+  feeds.name = 'feeds';
+  feeds.value = (t?.sources ?? []).filter((x) => x.kind === 'rss').map((x) => `${x.name} | ${x.url}`).join('\n');
+  const watch = document.createElement('textarea');
+  watch.name = 'watch';
+  watch.value = (t?.watch ?? []).map((w) => `${w.name} = ${w.aliases.join(', ')}`).join('\n');
+  box.append(field('Topic', name), field('Focus', focus), field('Feeds', feeds), field('Watch list', watch));
+  if (t?.sources.some((x) => x.kind === 'cisa')) {
+    const note = document.createElement('p');
+    note.className = 'note'; note.textContent = 'CISA exploited vulnerabilities are always included.';
+    box.append(note);
+  }
+  for (const x of (t?.sources ?? []).filter((y) => y.fail_streak >= 3)) {
+    const warn = document.createElement('p');
+    warn.className = 'note warn';
+    warn.textContent = `⚠ ${x.name} failed ${x.fail_streak} mornings in a row.`;
+    box.append(warn);
+  }
+  const remove = document.createElement('button');
+  remove.type = 'button'; remove.className = 'btn-ghost'; remove.textContent = 'Remove topic';
+  remove.onclick = () => box.remove();
+  box.append(remove);
+  return box;
+}
+
+function readTopics(): TopicDraft[] {
+  return [...document.querySelectorAll<HTMLElement>('.topic-edit')].map((el) => {
+    const value = (n: string): string => $<HTMLInputElement | HTMLTextAreaElement>(`[name="${n}"]`, el).value;
+    return {
+      id: el.dataset.id ? Number(el.dataset.id) : null,
+      name: value('name'),
+      focus: value('focus'),
+      sources: lines(value('feeds')).map(parseFeedLine),
+      watch: lines(value('watch')).map(parseWatchLine),
+    };
+  });
+}
+
+$('#topics-btn').onclick = async () => {
   try {
-    const { entries } = await getJSON<WatchReply>('/api/watch');
-    $('#stack-rows').replaceChildren(...entries.map((e) => stackRow(e.name, e.aliases.join(', '))));
-    $('#stack-error').hidden = true;
-    stackDlg.showModal();
+    const { topics } = await getJSON<TopicsReply>('/api/topics');
+    state.topics = topics;
+    $('#topics-rows').replaceChildren(...topics.map((t) => topicBlock(t)));
+    $('#topics-error').hidden = true;
+    topicsDlg.showModal();
   } catch (e) {
-    status('Could not load your stack: ' + errorMessage(e));
+    status('Could not load your topics: ' + errorMessage(e));
   }
 };
-$('#stack-add').onclick = () => $('#stack-rows').append(stackRow());
-$('#stack-cancel').onclick = () => stackDlg.close();
+$('#topics-add').onclick = () => $('#topics-rows').append(topicBlock(null));
+$('#topics-cancel').onclick = () => topicsDlg.close();
 
-$<HTMLFormElement>('#stack-form').onsubmit = async (e) => {
+$<HTMLFormElement>('#topics-form').onsubmit = async (e) => {
   e.preventDefault();
-  const err = $('#stack-error');
+  const err = $('#topics-error');
   const fail = (msg: string): void => { err.textContent = msg; err.hidden = false; };
   const token = await ensureToken();
   if (!token) return;
-  const entries: WatchSaveRequest['entries'] = [...document.querySelectorAll('.stack-row')]
-    .map((row) => {
-      const [n, a] = row.querySelectorAll('input');
-      return { name: n?.value ?? '', aliases: a?.value ?? '' };
-    })
-    .filter((en) => en.name.trim() || en.aliases.trim());
-  const r = await fetch('/api/watch', {
+  const body: TopicsSaveRequest = { topics: readTopics() };
+  const r = await fetch('/api/topics', {
     method: 'PUT',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: JSON.stringify({ entries }),
+    body: JSON.stringify(body),
   });
   const j = (await r.json().catch(() => ({}))) as Partial<ApiError>;
   if (r.status === 401) { setToken(''); return fail('Wrong admin token. Try again.'); }
   if (!r.ok) return fail(j.error || `HTTP ${r.status}`);
   setToken(token);
-  stackDlg.close();
+  topicsDlg.close();
   await load(state.day);
 };
 
