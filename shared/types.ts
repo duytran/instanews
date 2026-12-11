@@ -89,3 +89,64 @@ export interface RunReply extends StepReport {
 export interface ApiError {
   error: string;
 }
+
+// ---- Topics ------------------------------------------------------------------
+
+/** Which set of labels a Topic's Articles use: Security's severities, or must-read / good-to-know / skip. */
+export type Scale = 'severity' | 'importance';
+
+export interface TopicSummary {
+  id: number;
+  slug: string;
+  name: string;
+  focus: string;
+  scale: Scale;
+}
+
+export interface SourceInfo {
+  id: number;
+  name: string;
+  url: string;
+  kind: 'rss' | 'cisa';
+  fail_streak: number;
+}
+
+/** A Topic with its Sources and Watch list, as GET /api/topics lists it. */
+export interface TopicConfig extends TopicSummary {
+  sources: SourceInfo[];
+  watch: WatchEntry[];
+}
+
+/** One Topic's part of a Brief. */
+export interface BriefSectionData {
+  topic: TopicSummary;
+  body: string;
+  item_count: number;
+}
+
+/** GET /api/topics */
+export interface TopicsReply {
+  topics: TopicConfig[];
+  max_topics: number;
+}
+
+/** What the app sends when saving one Topic. `id` is null for a new Topic. */
+export interface TopicDraft {
+  id: number | null;
+  name: string;
+  focus: string;
+  sources: { name: string; url: string }[];
+  watch: WatchEntryDraft[];
+}
+
+/** PUT /api/topics, request body */
+export interface TopicsSaveRequest {
+  topics: TopicDraft[];
+}
+
+/** PUT /api/topics, reply */
+export interface TopicsSaveReply extends TopicsReply {
+  rematched: number;
+}
+
+export type Phase = 'collect' | 'digest';

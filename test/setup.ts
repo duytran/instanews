@@ -11,5 +11,5 @@ const statements = schema
 
 beforeEach(async () => {
   await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
-  await env.DB.batch(['items', 'digests', 'watch_entries'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(['items', 'digests', 'watch_entries', 'topics', 'sources', 'brief_sections'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });

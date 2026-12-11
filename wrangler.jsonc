@@ -36,6 +36,8 @@
     "WATCH_KEYWORDS": "wordpress,nginx,apache,php,cloudflare,node.js,npm,openssl,linux,mysql,chrome",
     // Max articles summarized per run (keeps AI usage well inside the free tier).
     "SUMMARIES_PER_RUN": "18",
+    // Most Topics the app allows (each one costs AI calls on the free plan).
+    "MAX_TOPICS": "5",
     // Your deployed URL, added to the Telegram message (optional).
     "APP_URL": ""
   }
