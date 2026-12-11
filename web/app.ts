@@ -1,12 +1,14 @@
 import { parseBrief, citationsToUrls } from '../shared/brief.ts';
+import { rankOf } from '../shared/rank.ts';
 import { errorMessage } from '../shared/util.ts';
 import type {
-  Article, Brief, DigestReply, ItemsReply, RunReply, WatchReply, WatchSaveRequest, ApiError,
+  Article, Brief, BriefSectionData, DigestReply, ItemsReply, RunReply, TopicConfig, TopicsReply,
+  WatchReply, WatchSaveRequest, ApiError,
 } from '../shared/types.ts';
 
-type Filter = 'all' | 'watch' | 'urgent' | 'kev';
+type Filter = 'all' | 'watch' | 'urgent' | `topic:${number}`;
 const isFilter = (v: string | undefined): v is Filter =>
-  v === 'all' || v === 'watch' || v === 'urgent' || v === 'kev';
+  v === 'all' || v === 'watch' || v === 'urgent' || (v !== undefined && /^topic:\d+$/.test(v));
 
 // ---- Small helpers ----------------------------------------------------------------
 
@@ -19,9 +21,16 @@ function $<T extends HTMLElement = HTMLElement>(selector: string, root: ParentNo
 const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
 
-const state: { day: string | null; items: Article[]; filter: Filter; digest: Brief | null } = {
-  day: null, items: [], filter: 'all', digest: null,
-};
+const state: {
+  day: string | null; items: Article[]; filter: Filter;
+  digest: Brief | null; sections: BriefSectionData[]; topics: TopicConfig[];
+} = { day: null, items: [], filter: 'all', digest: null, sections: [], topics: [] };
+
+/** A label's chip colour: Security's labels have their own, the other Topics' map onto them. */
+function labelClass(label: string): string {
+  const map: Record<string, string> = { 'must-read': 'high', 'good-to-know': 'low', skip: 'info' };
+  return `sev-${map[label] ?? label}`;
+}
 
 function getToken(): string | null {
   try { return localStorage.getItem('adminToken'); } catch { return null; }
@@ -77,24 +86,28 @@ function renderBrief(): void {
   const bullet = (l: { text: string; id: number | null }): string => {
     const it = l.id === null ? undefined : byId.get(l.id);
     if (!it) return `<li>${esc(l.text)}</li>`;
-    const sev = it.severity ? `<span class="chip sev-${esc(it.severity)}">${esc(it.severity)}</span> ` : '';
+    const sev = it.severity ? `<span class="chip ${labelClass(it.severity)}">${esc(it.severity)}</span> ` : '';
+    const also = it.also_in ? ` <span class="also">also in ${esc(it.also_in.split(',').join(', '))}</span>` : '';
     return `<li><a class="cite-link" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(l.text)}</a>
-      <span class="cite">${sev}${esc(it.source)}</span></li>`;
+      <span class="cite">${sev}${esc(it.source)}${also}</span></li>`;
   };
-  const sections = parseBrief(d.body);
-  el.innerHTML = `<p class="meta">${esc(d.day)} · ${d.item_count} stories · updated ${esc(ago(d.created_at))}
-      <button class="share" id="share-brief">Share</button></p>` +
-    sections.map((s) => {
+  const section = (sec: BriefSectionData): string =>
+    `<h2 class="topic-title">${esc(sec.topic.name)}</h2>` + parseBrief(sec.body).map((s) => {
       const calm = s.title === 'ACT NOW' && s.lines.length === 1 && /nothing urgent/i.test(s.lines[0]?.text ?? '');
       const cls = s.title === 'ACT NOW' ? (calm ? 'act calm' : 'act') : 'know';
       const body = calm ? `<p style="margin:0">Nothing urgent today.</p>`
         : `<ul>${s.lines.map(bullet).join('')}</ul>`;
       return `<div class="card brief ${cls}"><h2>${esc(s.title)}</h2>${body}</div>`;
     }).join('');
+  el.innerHTML = `<p class="meta">${esc(d.day)} · ${d.item_count} stories · updated ${esc(ago(d.created_at))}
+      <button class="share" id="share-brief">Share</button></p>` +
+    (d.status ? `<p class="status-line" role="status">⚠ ${esc(d.status)}</p>` : '') +
+    state.sections.map(section).join('');
   $('#share-brief').onclick = () => {
+    const urls = new Map(state.items.map((it) => [it.id, it.url]));
     void share(
-      `Security brief ${d.day}`,
-      citationsToUrls(d.body, new Map(state.items.map((it) => [it.id, it.url]))),
+      `Brief ${d.day}`,
+      state.sections.map((s) => `${s.topic.name}\n${citationsToUrls(s.body, urls)}`).join('\n\n'),
       location.origin);
   };
 }
@@ -106,17 +119,31 @@ function filtered(): Article[] {
   return state.items.filter((it) =>
     f === 'all' ? true :
     f === 'watch' ? !!it.watch_hit :
-    f === 'urgent' ? it.severity === 'critical' || it.severity === 'high' :
-    it.source === 'CISA KEV');
+    f === 'urgent' ? rankOf(it.severity) <= 1 :
+    it.topic_id === Number(f.slice('topic:'.length)));
 }
 
-const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+function renderFilters(): void {
+  const chip = (f: Filter, label: string): string =>
+    `<button data-f="${f}" aria-pressed="${state.filter === f}">${esc(label)}</button>`;
+  $('#filters').innerHTML = chip('all', 'All') + chip('watch', 'Watch list') + chip('urgent', 'Urgent') +
+    state.topics.map((t) => chip(`topic:${t.id}`, t.name)).join('');
+}
+
+$('#filters').addEventListener('click', (e) => {
+  const target = e.target;
+  const b = target instanceof Element ? target.closest<HTMLButtonElement>('button') : null;
+  const f = b?.dataset.f;
+  if (!isFilter(f)) return;
+  state.filter = f;
+  renderFilters();
+  renderList();
+});
 
 function renderList(): void {
-  const rank = (it: Article): number => SEVERITY_RANK[it.severity ?? ''] ?? 5;
   const items = filtered().sort((a, b) =>
     (b.watch_hit ? 1 : 0) - (a.watch_hit ? 1 : 0) ||
-    rank(a) - rank(b) ||
+    rankOf(a.severity) - rankOf(b.severity) ||
     String(b.published).localeCompare(String(a.published)));
   $('#count').textContent = state.items.length ? String(state.items.length) : '';
   $('#list').innerHTML = items.length ? items.map((it) => `
@@ -124,9 +151,10 @@ function renderList(): void {
       <a class="title" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>
       ${it.summary ? `<p>${esc(it.summary)}</p>` : '<p><i>Summary pending…</i></p>'}
       <div class="row">
-        ${it.severity ? `<span class="chip sev-${esc(it.severity)}">${esc(it.severity)}</span>` : ''}
+        ${it.severity ? `<span class="chip ${labelClass(it.severity)}">${esc(it.severity)}</span>` : ''}
         ${it.watch_hit ? `<span class="chip watch">⚑ ${esc(it.watch_hit)}</span>` : ''}
         <span>${esc(it.source)} · ${esc(ago(it.published))}</span>
+        ${it.also_in ? `<span class="also">also in ${esc(it.also_in.split(',').join(', '))}</span>` : ''}
         ${(it.tags || '').split(',').filter(Boolean).map((t) => `<span class="tag">#${esc(t)}</span>`).join(' ')}
         <button class="share" data-id="${it.id}">Share</button>
       </div>
@@ -139,16 +167,6 @@ $('#list').addEventListener('click', (e) => {
   if (!b) return;
   const it = state.items.find((x) => String(x.id) === b.dataset.id);
   if (it) void share(it.title, `${it.title}\n\n${it.summary || ''}`, it.url);
-});
-
-document.querySelectorAll<HTMLButtonElement>('.filters button').forEach((b) => {
-  b.onclick = () => {
-    const f = b.dataset.f;
-    if (!isFilter(f)) return;
-    state.filter = f;
-    document.querySelectorAll('.filters button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    renderList();
-  };
 });
 
 document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => {
@@ -165,19 +183,24 @@ async function load(day?: string | null): Promise<void> {
   status('Loading…');
   try {
     const q = day ? `?day=${day}` : '';
-    const [d, list] = await Promise.all([
+    const [d, list, topics] = await Promise.all([
       getJSON<DigestReply>('/api/digest' + q),
       getJSON<ItemsReply>('/api/items' + q),
+      getJSON<TopicsReply>('/api/topics'),
     ]);
     state.digest = d.digest;
+    state.sections = d.sections;
     state.items = list.items;
+    state.topics = topics.topics;
     state.day = d.digest?.day || null;
     const sel = $<HTMLSelectElement>('#day');
     sel.innerHTML = d.days.length
       ? d.days.map((x) => `<option value="${x.day}">${x.day}</option>`).join('')
       : '<option>Today</option>';
     if (state.day) sel.value = state.day;
-    $('#subtitle').textContent = d.watch?.length ? `Watching: ${d.watch.join(', ')}` : 'Security brief';
+    $('#subtitle').textContent = d.watch?.length ? `Watching: ${d.watch.join(', ')}` : 'Morning brief';
+    if (state.filter.startsWith('topic:') && !state.topics.some((t) => `topic:${t.id}` === state.filter)) state.filter = 'all';
+    renderFilters();
     renderBrief();
     renderList();
     status(navigator.onLine ? '' : 'Offline – showing saved copy.');
