@@ -75,23 +75,6 @@ export interface WatchSaveReply extends WatchReply {
   rematched: number;
 }
 
-/** What one pipeline step reports. Only the fields of the step that ran are set. */
-export interface StepReport {
-  step: number;
-  source?: string;
-  added?: number;
-  summarized?: number;
-  error?: string | null;
-  digest?: string;
-  count?: number;
-  next: number | null;
-}
-
-/** POST /api/run */
-export interface RunReply extends StepReport {
-  total: number;
-}
-
 /** Any failed reply. */
 export interface ApiError {
   error: string;
@@ -158,7 +141,7 @@ export interface TopicsSaveReply extends TopicsReply {
 
 export type Phase = 'collect' | 'digest';
 
-/** POST /api/run: what one pipeline step did. (Replaces StepReport/RunReply once the app uses it.) */
+/** POST /api/run: what one pipeline step did. */
 export interface PhaseReport {
   phase: Phase;
   source?: string;

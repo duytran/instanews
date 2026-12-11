@@ -2,7 +2,7 @@ import { parseBrief, citationsToUrls } from '../shared/brief.ts';
 import { rankOf } from '../shared/rank.ts';
 import { errorMessage } from '../shared/util.ts';
 import type {
-  Article, Brief, BriefSectionData, DigestReply, ItemsReply, RunReply, TopicConfig, TopicsReply,
+  Article, Brief, BriefSectionData, DigestReply, ItemsReply, PhaseReport, TopicConfig, TopicsReply,
   WatchReply, WatchSaveRequest, ApiError,
 } from '../shared/types.ts';
 
@@ -221,23 +221,26 @@ async function runAll(): Promise<void> {
   const fill = $('div', bar);
   const label = $('span', bar);
   btn.classList.add('spin'); btn.disabled = true; bar.hidden = false;
+  const call = async (query: string): Promise<PhaseReport> => {
+    const r = await fetch(`/api/run?${query}`, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
+    if (r.status === 401) { setToken(''); throw new Error('wrong token'); }
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    setToken(token);
+    return (await r.json()) as PhaseReport;
+  };
   try {
-    let step: number | null = 0;
-    let total = 1;
-    while (step !== null) {
-      fill.style.width = `${(step / total) * 100}%`;
-      label.textContent = `Step ${step + 1}…`;
-      const r = await fetch(`/api/run?step=${step}`, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
-      if (r.status === 401) { setToken(''); throw new Error('wrong token'); }
-      if (!r.ok) throw new Error(`step ${step}: HTTP ${r.status}`);
-      const j = (await r.json()) as RunReply;
-      setToken(token);
-      total = j.total;
+    let j = await call('phase=collect&reset=1');
+    const total = j.remaining + 1;
+    for (;;) {
+      fill.style.width = `${((total - j.remaining) / total) * 100}%`;
       label.textContent = j.source
-        ? `${j.source}: ${j.added} found, ${j.summarized} summarized${j.error ? ' (feed error)' : ''}`
-        : 'Writing brief…';
-      step = j.next;
+        ? `${j.topic ?? ''} · ${j.source}: ${j.added ?? 0} new${j.error ? ' (feed error)' : ''}`
+        : 'Collected';
+      if (j.remaining <= 0 || !j.source) break;
+      j = await call('phase=collect');
     }
+    label.textContent = 'Writing brief…';
+    await call('phase=digest');
     await load();
   } catch (e) {
     status('Refresh failed: ' + errorMessage(e));
