@@ -43,13 +43,17 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Changed
 
-- **New look (parts 1 and 2 of 3).** The app follows the style of a newsletter-reader design: warm off-white (or a
+- **New look.** The app follows the style of a newsletter-reader design: warm off-white (or a
   matching dark theme, following your phone), green accents, Montserrat type (self-hosted, 38 kB), and a
   bottom navigation bar (Brief, News, Topics) instead of top tabs. Buttons are at least 44 px. Installed
   copies refresh once because the service worker cache is now `instanews-v5`. Part 2: a Topic strip under the
   header filters the Brief and the news list (your choice is remembered); the Brief has a "Today" title,
   "Act now" in an amber card and a green heading per Topic; the news list is grouped under Today and
-  Yesterday and a story's summary opens when you tap it. The Topics editor follows in part 3.
+  Yesterday and a story's summary opens when you tap it. The Topics editor is a
+  full-screen sheet on a phone with Save pinned at the bottom, a feed error shows right above the
+  buttons, and "Remove topic" needs a second tap. The admin token is asked in a proper sheet (with
+  Show/Hide) instead of the browser's popup, the refresh progress stays in the header, and when it
+  finishes a short message says how many stories there are and what failed.
 - **Deployers must act:** update with `scripts/deploy.sh` from now on (see Added). It brings an existing
   database up to date; your Watch list and old Articles move to the Security Topic, and Briefs from
   before Topics are shown as Security. `npm run db:init`, `db:migrate` and `schema.sql` are gone: the

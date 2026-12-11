@@ -46,10 +46,52 @@ function getToken(): string | null {
 function setToken(t: string): void {
   try { localStorage.setItem('adminToken', t); } catch { /* storage unavailable */ }
 }
+/** Asks for the admin token in a small sheet (not the browser's plain popup). Resolves null if cancelled. */
+function askToken(): Promise<string | null> {
+  return new Promise((resolve) => {
+    const dlg = $<HTMLDialogElement>('#token-dlg');
+    const input = $<HTMLInputElement>('#token-input');
+    const err = $('#token-error');
+    const show = $<HTMLButtonElement>('#token-show');
+    input.value = ''; input.type = 'password'; show.textContent = 'Show'; show.setAttribute('aria-pressed', 'false'); err.hidden = true;
+    let settled = false;
+    const finish = (v: string | null): void => {
+      if (settled) return;
+      settled = true;
+      dlg.close();
+      resolve(v);
+    };
+    show.onclick = () => {
+      const reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      show.textContent = reveal ? 'Hide' : 'Show';
+      show.setAttribute('aria-pressed', String(reveal));
+    };
+    $<HTMLFormElement>('#token-form').onsubmit = (e) => {
+      e.preventDefault();
+      const v = input.value.trim();
+      if (!v) { err.textContent = 'Type the token first.'; err.hidden = false; input.focus(); return; }
+      finish(v);
+    };
+    $('#token-cancel').onclick = () => finish(null);
+    dlg.oncancel = () => finish(null);
+    dlg.showModal();
+    input.focus();
+  });
+}
+
 async function ensureToken(): Promise<string | null> {
-  const saved = getToken();
-  if (saved) return saved;
-  return prompt('Admin token (the ADMIN_TOKEN secret you set on the Worker):') || null;
+  return getToken() || askToken();
+}
+
+let toastTimer = 0;
+/** A short message above the bottom bar that goes away by itself. */
+function toast(msg: string, ms = 5000): void {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { el.hidden = true; }, ms);
 }
 
 async function getJSON<T>(url: string): Promise<T> {
@@ -308,8 +350,11 @@ async function runAll(): Promise<void> {
     label.textContent = 'Writing brief…';
     await call('phase=digest');
     await load();
+    toast(state.digest
+      ? `Updated · ${state.digest.item_count} stories${state.digest.status ? ` · ${state.digest.status}` : ''}`
+      : 'Updated');
   } catch (e) {
-    status('Refresh failed: ' + errorMessage(e));
+    toast('Refresh failed: ' + errorMessage(e), 8000);
   } finally {
     btn.classList.remove('spin'); btn.disabled = false; bar.hidden = true;
   }
@@ -348,10 +393,10 @@ function topicBlock(t: TopicConfig | null): HTMLElement {
   focus.name = 'focus'; focus.value = t?.focus ?? ''; focus.maxLength = 200;
   focus.placeholder = 'What matters to you in this Topic?';
   const feeds = document.createElement('textarea');
-  feeds.name = 'feeds';
+  feeds.name = 'feeds'; feeds.spellcheck = false; feeds.setAttribute('autocapitalize', 'off'); feeds.placeholder = 'The Hacker News | https://example.com/feed';
   feeds.value = (t?.sources ?? []).filter((x) => x.kind === 'rss').map((x) => `${x.name} | ${x.url}`).join('\n');
   const watch = document.createElement('textarea');
-  watch.name = 'watch';
+  watch.name = 'watch'; watch.spellcheck = false; watch.placeholder = 'Render = render.com, render hosting';
   watch.value = (t?.watch ?? []).map((w) => `${w.name} = ${w.aliases.join(', ')}`).join('\n');
   box.append(field('Topic', name), field('Focus', focus), field('Feeds', feeds), field('Watch list', watch));
   if (t?.sources.some((x) => x.kind === 'cisa')) {
@@ -367,7 +412,13 @@ function topicBlock(t: TopicConfig | null): HTMLElement {
   }
   const remove = document.createElement('button');
   remove.type = 'button'; remove.className = 'btn-ghost'; remove.textContent = 'Remove topic';
-  remove.onclick = () => box.remove();
+  let armed = 0;
+  remove.onclick = () => {
+    if (armed) { window.clearTimeout(armed); box.remove(); return; }
+    remove.textContent = 'Tap again to remove';
+    remove.classList.add('danger');
+    armed = window.setTimeout(() => { armed = 0; remove.textContent = 'Remove topic'; remove.classList.remove('danger'); }, 3000);
+  };
   box.append(remove);
   return box;
 }
@@ -393,11 +444,17 @@ $('#topics-btn').onclick = async () => {
     $('#topics-error').hidden = true;
     topicsDlg.showModal();
   } catch (e) {
-    status('Could not load your topics: ' + errorMessage(e));
+    toast('Could not load your topics: ' + errorMessage(e), 8000);
   }
 };
-$('#topics-add').onclick = () => $('#topics-rows').append(topicBlock(null));
+$('#topics-add').onclick = () => {
+  const block = topicBlock(null);
+  $('#topics-rows').append(block);
+  block.scrollIntoView({ block: 'center' });
+  $<HTMLInputElement>('[name="name"]', block).focus();
+};
 $('#topics-cancel').onclick = () => topicsDlg.close();
+$('#topics-close').onclick = () => topicsDlg.close();
 
 $<HTMLFormElement>('#topics-form').onsubmit = async (e) => {
   e.preventDefault();
