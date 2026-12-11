@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { loadWatch, saveWatch, rematchRecent } from '../src/watch-store.ts';
+import { rematchRecent } from '../src/watch-store.ts';
 import { makeEnv } from './helpers/env.ts';
 
 async function addItem(
@@ -12,31 +12,6 @@ async function addItem(
 }
 const hit = async (env: Env, id: number): Promise<string | null | undefined> =>
   (await env.DB.prepare('SELECT watch_hit FROM items WHERE id = ?').bind(id).first<{ watch_hit: string | null }>())?.watch_hit;
-
-test('loadWatch seeds from WATCH_KEYWORDS while the table is empty', async () => {
-  const env = makeEnv({ WATCH_KEYWORDS: 'php, node.js' });
-  expect(await loadWatch(env)).toStrictEqual([
-    { id: null, name: 'php', aliases: ['php'] },
-    { id: null, name: 'node.js', aliases: ['node.js'] },
-  ]);
-});
-
-test('saved entries replace the seed, keep their order, and a later save replaces them', async () => {
-  const env = makeEnv({ WATCH_KEYWORDS: 'php' });
-  await saveWatch(env, [
-    { name: 'Render', aliases: ['render.com', 'render hosting'] },
-    { name: 'Medusa', aliases: ['medusa'] },
-  ]);
-  const got = await loadWatch(env);
-  expect(got.map((e) => [e.name, e.aliases])).toStrictEqual([
-    ['Render', ['render.com', 'render hosting']],
-    ['Medusa', ['medusa']],
-  ]);
-  expect(got.every((e) => Number.isInteger(e.id))).toBeTruthy();
-
-  await saveWatch(env, [{ name: 'Node.js', aliases: ['node.js'] }]);
-  expect((await loadWatch(env)).map((e) => e.name)).toStrictEqual(['Node.js']);
-});
 
 test('rematchRecent updates recent Articles only, and only the ones that change', async () => {
   const env = makeEnv();
