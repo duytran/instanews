@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>InstaNews</title>
-  <meta name="description" content="Morning security news brief">
+  <meta name="description" content="Morning news brief">
   <meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -20,11 +20,11 @@
       <img src="/icon.svg" alt="" width="28" height="28">
       <div>
         <h1>InstaNews</h1>
-        <p id="subtitle">Security brief</p>
+        <p id="subtitle">Morning brief</p>
       </div>
     </div>
     <div class="actions">
-      <button id="stack-btn" class="icon-btn" aria-label="Edit my stack" title="Edit my stack">
+      <button id="topics-btn" class="icon-btn" aria-label="Edit topics" title="Edit topics">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
       </button>
       <select id="day" aria-label="Choose day"></select>
@@ -44,29 +44,24 @@
   <main>
     <section id="brief" class="panel"></section>
     <section id="news" class="panel" hidden>
-      <div class="filters" role="group" aria-label="Filter">
-        <button data-f="all" aria-pressed="true">All</button>
-        <button data-f="watch" aria-pressed="false">My stack</button>
-        <button data-f="urgent" aria-pressed="false">Critical / High</button>
-        <button data-f="kev" aria-pressed="false">Exploited CVEs</button>
-      </div>
+      <div class="filters" id="filters" role="group" aria-label="Filter"></div>
       <ul id="list" class="list"></ul>
     </section>
   </main>
 
   <footer id="status" class="status"></footer>
 
-  <dialog id="stack" aria-label="My stack">
-    <form id="stack-form">
-      <h2>My stack</h2>
-      <p class="hint">News that mentions any match phrase is flagged and listed first. Matching is whole-word,
-        ignoring case: <code>php</code> won't match "phpunit". For names that are also common words, use a
-        specific phrase, e.g. <code>render.com</code> instead of <code>render</code>.</p>
-      <div id="stack-rows"></div>
-      <p id="stack-error" class="error" role="alert" hidden></p>
+  <dialog id="topics" aria-label="Topics">
+    <form id="topics-form">
+      <h2>Topics</h2>
+      <p class="hint">Each Topic has its own feeds and Watch list. Feeds: one per line, as a web address or
+        <code>Name | address</code>. Watch list: one per line, as <code>Name = phrase, phrase</code>
+        (whole-word, ignoring case; use <code>render.com</code> rather than <code>render</code>).</p>
+      <div id="topics-rows"></div>
+      <p id="topics-error" class="error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button type="button" id="stack-add" class="btn-ghost">Add</button>
-        <button type="button" id="stack-cancel" class="btn-ghost">Cancel</button>
+        <button type="button" id="topics-add" class="btn-ghost">Add topic</button>
+        <button type="button" id="topics-cancel" class="btn-ghost">Cancel</button>
         <button type="submit" class="btn">Save</button>
       </div>
     </form>
