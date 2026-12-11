@@ -10,9 +10,8 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.web.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.test.json",
     "deploy": "npm run typecheck && wrangler deploy",
-    "db:init": "wrangler d1 execute instanews --remote --file=schema.sql",
-    "db:migrate": "wrangler d1 execute instanews --remote --file=migrations/0001-topics.sql",
-    "db:init:local": "wrangler d1 execute instanews --local --file=schema.sql",
+    "db:local": "wrangler d1 migrations apply instanews --local",
+    "check": "npm run typecheck && npm test",
     "test": "vitest run",
     "types": "wrangler types --strict-vars false"
   },
