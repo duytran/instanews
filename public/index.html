@@ -16,19 +16,22 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <img src="/icon.svg" alt="" width="28" height="28">
-      <div>
-        <h1>InstaNews</h1>
-        <p id="subtitle">Morning brief</p>
+    <div class="bar">
+      <div class="brand">
+        <img src="/icon.svg" alt="" width="28" height="28">
+        <div>
+          <h1>InstaNews</h1>
+          <p id="subtitle">Morning brief</p>
+        </div>
+      </div>
+      <div class="actions">
+        <select id="day" aria-label="Choose day"></select>
+        <button id="refresh" class="icon-btn" aria-label="Fetch news now" title="Fetch news now">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
       </div>
     </div>
-    <div class="actions">
-      <select id="day" aria-label="Choose day"></select>
-      <button id="refresh" class="icon-btn" aria-label="Fetch news now" title="Fetch news now">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-      </button>
-    </div>
+    <div id="topicbar" class="topicbar" role="group" aria-label="Topic"></div>
   </header>
 
   <div id="progress" class="progress" hidden><div></div><span></span></div>
