@@ -9,7 +9,7 @@ export const MAX_LEN = 40;
 
 export type Validated = { ok: true; entries: WatchInput[] } | { ok: false; error: string };
 
-const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Builds each entry's regex once. Returns text -> matching entry names joined by "," (or null). */
 export function compileWatch(entries: readonly WatchInput[]): (text: string) => string | null {
