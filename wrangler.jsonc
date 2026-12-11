@@ -14,9 +14,9 @@
   // Workers AI (free: 10,000 neurons/day – this app uses a few hundred).
   "ai": { "binding": "AI" },
 
-  // D1 database. Run `npx wrangler d1 create instanews` and paste the id here.
+  // D1 database (created with `npx wrangler d1 create instanews`; the id is not a secret).
   "d1_databases": [
-    { "binding": "DB", "database_name": "instanews", "database_id": "REPLACE_WITH_YOUR_D1_ID", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "instanews", "database_id": "bd530ef1-1ecb-48b6-a536-9a21056f77df", "migrations_dir": "migrations" }
   ],
 
   // Cron is in UTC. 22:00-22:58 UTC: every 2 min, collect the next Source not yet collected today.
