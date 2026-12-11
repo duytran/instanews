@@ -169,11 +169,14 @@ $('#list').addEventListener('click', (e) => {
   if (it) void share(it.title, `${it.title}\n\n${it.summary || ''}`, it.url);
 });
 
-document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => {
+document.querySelectorAll<HTMLButtonElement>('.nav button[data-tab]').forEach((b) => {
   b.onclick = () => {
-    document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    document.querySelectorAll('.nav button[data-tab]').forEach((x) => {
+      if (x === b) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+    });
     $('#brief').hidden = b.dataset.tab !== 'brief';
     $('#news').hidden = b.dataset.tab !== 'news';
+    window.scrollTo(0, 0);
   };
 });
 
@@ -198,7 +201,7 @@ async function load(day?: string | null): Promise<void> {
       ? d.days.map((x) => `<option value="${x.day}">${x.day}</option>`).join('')
       : '<option>Today</option>';
     if (state.day) sel.value = state.day;
-    $('#subtitle').textContent = d.watch?.length ? `Watching: ${d.watch.join(', ')}` : 'Morning brief';
+    $('#subtitle').textContent = state.topics.length ? state.topics.map((t) => t.name).join(' · ') : 'Morning brief';
     if (state.filter.startsWith('topic:') && !state.topics.some((t) => `topic:${t.id}` === state.filter)) state.filter = 'all';
     renderFilters();
     renderBrief();

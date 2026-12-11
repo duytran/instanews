@@ -43,6 +43,11 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Changed
 
+- **New look, part 1 of 3.** The app follows the style of a newsletter-reader design: warm off-white (or a
+  matching dark theme, following your phone), green accents, Montserrat type (self-hosted, 38 kB), and a
+  bottom navigation bar (Brief, News, Topics) instead of top tabs. Buttons are at least 44 px. Installed
+  copies refresh once because the service worker cache is now `instanews-v5`. The Brief and News screens
+  and the Topics editor follow in the next two parts.
 - **Deployers must act:** update with `scripts/deploy.sh` from now on (see Added). It brings an existing
   database up to date; your Watch list and old Articles move to the Security Topic, and Briefs from
   before Topics are shown as Security. `npm run db:init`, `db:migrate` and `schema.sql` are gone: the
