@@ -1,0 +1,4 @@
+# Intentionally has no values. Vitest runs with the Wrangler environment "test" (see vitest.config.ts),
+# and Wrangler reads .dev.vars.test instead of your personal .dev.vars when an environment is set,
+# so a developer's local secrets can never change what the tests see. The test values live in
+# wrangler.test.jsonc.

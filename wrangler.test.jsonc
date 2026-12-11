@@ -4,7 +4,15 @@
   "name": "instanews-test",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  // What the Worker sees when a test goes through exports.default.fetch (no fake env, so no AI).
-  "vars": { "ADMIN_TOKEN": "secret", "WATCH_KEYWORDS": "php", "TZ_OFFSET_HOURS": "0", "AI_MODEL": "test-model", "SUMMARIES_PER_RUN": "18", "APP_URL": "" },
-  "d1_databases": [{ "binding": "DB", "database_name": "instanews-test", "database_id": "test" }]
+
+  // vitest.config.ts selects the "test" environment on purpose. With an environment selected, Wrangler
+  // reads .dev.vars.test (committed, empty) instead of a developer's personal .dev.vars, so local secrets
+  // cannot override the values below. Vars and bindings are not inherited by environments, so they live here.
+  "env": {
+    "test": {
+      // What the Worker sees when a test goes through exports.default.fetch (no fake env, so no AI).
+      "vars": { "ADMIN_TOKEN": "secret", "WATCH_KEYWORDS": "php", "TZ_OFFSET_HOURS": "0", "AI_MODEL": "test-model", "SUMMARIES_PER_RUN": "18", "APP_URL": "" },
+      "d1_databases": [{ "binding": "DB", "database_name": "instanews-test", "database_id": "test" }]
+    }
+  }
 }
