@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { parseFeed, parseKev, stripHtml } from '../src/feeds.ts';
+import { feedTitle, parseFeed, parseKev, stripHtml } from '../src/feeds.ts';
 
 test('parses RSS items', () => {
   const xml = `<rss><channel><item><title><![CDATA[Big &amp; bad bug]]></title>
@@ -47,4 +47,10 @@ test('salvages objects from broken AI JSON', () => {
 test('cleans copied labels from the brief', () => {
   const t = '- [critical] [WATCH: apache] Apache flaw (The Hacker News): patch now.';
   expect(cleanDigest(t)).toBe('- Apache flaw: patch now.');
+});
+
+test('feedTitle reads the feed title, not an item title', () => {
+  expect(feedTitle('<rss><channel><title>The Hacker News</title><item><title>Story</title></item></channel></rss>')).toBe('The Hacker News');
+  expect(feedTitle('<feed><title>A, B</title><entry><title>E</title></entry></feed>')).toBe('A B');
+  expect(feedTitle('<rss><channel><item><title>Story</title></item></channel></rss>')).toBeNull();
 });

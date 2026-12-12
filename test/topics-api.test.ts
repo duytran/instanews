@@ -51,3 +51,11 @@ test('PUT rejects invalid JSON and other methods are not allowed', async () => {
   const del = await exports.default.fetch(new Request('http://x/api/topics', { method: 'DELETE' }));
   expect(del.status).toBe(405);
 });
+
+test('feed-title needs the admin token and a web address', async () => {
+  const call = (q: string, headers: Record<string, string>): Promise<Response> =>
+    exports.default.fetch(new Request(`http://x/api/feed-title?url=${encodeURIComponent(q)}`, { headers }));
+  expect((await call('https://a.test/feed', {})).status).toBe(401);
+  expect((await call('not a url', { authorization: 'Bearer secret' })).status).toBe(400);
+  expect((await call('ftp://a.test/feed', { authorization: 'Bearer secret' })).status).toBe(400);
+});

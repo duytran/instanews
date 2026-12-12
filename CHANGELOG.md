@@ -6,8 +6,20 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ## Unreleased
 
+### Changed
+
+- **News list is paged.** `GET /api/items` returns 30 Articles at a time (`limit` up to 50, `cursor` for the next page) and filters by Topic, Watch list and urgency on the server; the News screen has a **Load more** button. The Brief's cited Articles now come with `GET /api/digest` (`cited`). New migration `0002_items_sort_index.sql` (applied by `scripts/deploy.sh`).
+- **Keep 7 days.** The morning run now deletes Articles and Briefs older than 7 days (it was 30).
+- **News badge** counts Articles published since you last opened News, not the total.
+
+### Removed
+
+- **Subtitle and "All news" chip.** The header no longer lists the Topics (the Topic strip does), and Watch list and Urgent are now toggles you can combine.
+- **Day picker.** The header no longer has the "Yesterday" dropdown; the Brief always shows the latest day.
+
 ### Added
 
+- **Easier Topics editor.** Feeds are one row each (address, name, remove) and the name fills in from the feed once this device has the admin token; Watch list phrases are chips. Open the editor directly at `/#topics`. The admin token field now allows password-manager autofill. New `GET /api/feed-title` (admin token) looks up a feed's title.
 - **Deploy from GitHub.** A manual `Deploy` workflow (Actions → Deploy → Run workflow) runs
   `scripts/deploy.sh` on GitHub after a reviewer approves the `production` environment. It starts as a dry
   run and only runs from `main`. Setup is in the README; it needs a Cloudflare token stored in that

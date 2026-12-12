@@ -2,12 +2,12 @@ import { parseBrief, citationsToUrls } from '../shared/brief.ts';
 import { rankOf } from '../shared/rank.ts';
 import { errorMessage } from '../shared/util.ts';
 import type {
-  Article, Brief, BriefSectionData, DigestReply, ItemsReply, PhaseReport, TopicConfig, TopicDraft, TopicsReply,
+  Article, Brief, FeedTitleReply, BriefSectionData, DigestReply, ItemsReply, PhaseReport, TopicConfig, TopicDraft, TopicsReply,
   TopicsSaveRequest, ApiError,
 } from '../shared/types.ts';
 
-type Filter = 'all' | 'watch' | 'urgent';
-const isFilter = (v: string | undefined): v is Filter => v === 'all' || v === 'watch' || v === 'urgent';
+type Filter = 'watch' | 'urgent';
+const isFilter = (v: string | undefined): v is Filter => v === 'watch' || v === 'urgent';
 
 // ---- Small helpers ----------------------------------------------------------------
 
@@ -21,9 +21,9 @@ const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
 
 const state: {
-  day: string | null; items: Article[]; filter: Filter; topic: number | null;
-  digest: Brief | null; sections: BriefSectionData[]; topics: TopicConfig[];
-} = { day: null, items: [], filter: 'all', topic: null, digest: null, sections: [], topics: [] };
+  day: string | null; items: Article[]; filters: Set<Filter>; topic: number | null;
+  fresh: number; cited: Article[]; next: string | null; digest: Brief | null; sections: BriefSectionData[]; topics: TopicConfig[];
+} = { day: null, items: [], fresh: 0, cited: [], next: null, filters: new Set<Filter>(), topic: null, digest: null, sections: [], topics: [] };
 
 const TOPIC_KEY = 'instanews.topic';
 function savedTopic(): number | null {
@@ -154,7 +154,7 @@ $('#topicbar').addEventListener('click', (e) => {
   saveTopic(state.topic);
   renderTopicBar();
   renderBrief();
-  renderList();
+  void loadItems(false);
   window.scrollTo(0, 0);
 });
 
@@ -170,7 +170,7 @@ function renderBrief(): void {
     $('#first-run').onclick = () => { void runAll(); };
     return;
   }
-  const byId = new Map(state.items.map((it) => [it.id, it]));
+  const byId = new Map(state.cited.map((it) => [it.id, it]));
   const bullet = (l: { text: string; id: number | null }): string => {
     const it = l.id === null ? undefined : byId.get(l.id);
     if (!it) return `<li>${esc(l.text)}</li>`;
@@ -197,7 +197,7 @@ function renderBrief(): void {
     (d.status ? `<p class="status-line" role="status">⚠ ${esc(d.status)}</p>` : '') +
     (shown.length ? shown.map(section).join('') : '<p class="empty">Nothing from this topic in this Brief.</p>');
   $('#share-brief').onclick = () => {
-    const urls = new Map(state.items.map((it) => [it.id, it.url]));
+    const urls = new Map(state.cited.map((it) => [it.id, it.url]));
     void share(
       `Brief ${d.day}`,
       shown.map((s) => `${s.topic.name}\n${citationsToUrls(s.body, urls)}`).join('\n\n'),
@@ -207,17 +207,10 @@ function renderBrief(): void {
 
 // ---- News list ----------------------------------------------------------------
 
-function filtered(): Article[] {
-  const f = state.filter;
-  return state.items.filter((it) =>
-    (state.topic === null || it.topic_id === state.topic) &&
-    (f === 'all' ? true : f === 'watch' ? !!it.watch_hit : rankOf(it.severity) <= 1));
-}
-
 function renderFilters(): void {
   const chip = (f: Filter, label: string): string =>
-    `<button data-f="${f}" aria-pressed="${state.filter === f}">${esc(label)}</button>`;
-  $('#filters').innerHTML = chip('all', 'All') + chip('watch', 'Watch list') + chip('urgent', 'Urgent');
+    `<button data-f="${f}" aria-pressed="${state.filters.has(f)}">${esc(label)}</button>`;
+  $('#filters').innerHTML = chip('watch', 'Watch list') + chip('urgent', 'Urgent');
 }
 
 $('#filters').addEventListener('click', (e) => {
@@ -225,10 +218,22 @@ $('#filters').addEventListener('click', (e) => {
   const b = target instanceof Element ? target.closest<HTMLButtonElement>('button') : null;
   const f = b?.dataset.f;
   if (!isFilter(f)) return;
-  state.filter = f;
+  if (state.filters.has(f)) state.filters.delete(f); else state.filters.add(f);
   renderFilters();
-  renderList();
+  void loadItems(false);
 });
+
+// The News badge counts Articles published since the News tab was last open.
+const SEEN_KEY = 'instanews.newsSeen';
+function newsSeen(): number {
+  try { return Number(localStorage.getItem(SEEN_KEY)) || 0; } catch { return 0; }
+}
+function markNewsSeen(): void {
+  try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch { /* storage unavailable */ }
+}
+function renderBadge(): void {
+  $('#count').textContent = state.fresh ? (state.fresh > 99 ? '99+' : String(state.fresh)) : '';
+}
 
 const articleDay = (it: Article): string => {
   const t = it.published ? new Date(it.published) : null;
@@ -236,8 +241,7 @@ const articleDay = (it: Article): string => {
 };
 
 function renderList(): void {
-  const items = filtered();
-  $('#count').textContent = state.items.length ? String(state.items.length) : '';
+  const items = state.items;
   if (!items.length) { $('#list').innerHTML = '<li class="empty">Nothing here.</li>'; return; }
   const groups = new Map<string, Article[]>();
   for (const it of items) groups.set(articleDay(it), [...(groups.get(articleDay(it)) ?? []), it]);
@@ -259,12 +263,13 @@ function renderList(): void {
         <button class="share" data-id="${it.id}">Share</button>
       </div>
     </li>`).join('');
-  }).join('');
+  }).join('') + (state.next ? '<li class="more"><button type="button" id="more" class="btn-ghost">Load more</button></li>' : '');
 }
 
 $('#list').addEventListener('click', (e) => {
   const target = e.target;
   if (!(target instanceof Element)) return;
+  if (target.closest('#more')) { void loadItems(true); return; }
   const sum = target.closest<HTMLElement>('.sum');
   if (sum) { sum.classList.toggle('open'); return; }
   const b = target.closest<HTMLElement>('.share');
@@ -280,46 +285,60 @@ document.querySelectorAll<HTMLButtonElement>('.nav button[data-tab]').forEach((b
     });
     $('#brief').hidden = b.dataset.tab !== 'brief';
     $('#news').hidden = b.dataset.tab !== 'news';
+    if (b.dataset.tab === 'news') { markNewsSeen(); state.fresh = 0; renderBadge(); }
     window.scrollTo(0, 0);
   };
 });
 
 // ---- Loading ------------------------------------------------------------------
 
+let itemsRequest = 0;
+/** Fetches one page of the News list for the chosen Topic and filters; `append` adds the next page. */
+async function loadItems(append: boolean): Promise<void> {
+  const mine = ++itemsRequest;
+  const params = new URLSearchParams();
+  if (state.topic !== null) params.set('topic', String(state.topic));
+  if (state.filters.has('watch')) params.set('watch', '1');
+  if (state.filters.has('urgent')) params.set('urgent', '1');
+  if (append && state.next) params.set('cursor', state.next);
+  try {
+    const list = await getJSON<ItemsReply>(`/api/items?${params}`);
+    if (mine !== itemsRequest) return; // a newer request replaced this one
+    state.items = append ? [...state.items, ...list.items] : list.items;
+    state.next = list.next;
+    renderList();
+  } catch (e) {
+    if (mine === itemsRequest) status('Could not load: ' + errorMessage(e));
+  }
+}
+
 async function load(day?: string | null): Promise<void> {
   status('Loading…');
   try {
     const q = day ? `?day=${day}` : '';
-    const [d, list, topics] = await Promise.all([
+    const seen = newsSeen();
+    const [d, topics, fresh] = await Promise.all([
       getJSON<DigestReply>('/api/digest' + q),
-      getJSON<ItemsReply>('/api/items' + q),
       getJSON<TopicsReply>('/api/topics'),
+      seen ? getJSON<ItemsReply>(`/api/items?limit=1&since=${encodeURIComponent(new Date(seen).toISOString())}`) : null,
     ]);
     state.digest = d.digest;
     state.sections = d.sections;
-    state.items = list.items;
+    state.cited = d.cited;
+    state.fresh = fresh?.fresh ?? 0;
     state.topics = topics.topics;
     state.day = d.digest?.day || null;
-    const sel = $<HTMLSelectElement>('#day');
-    sel.innerHTML = d.days.length
-      ? d.days.map((x) => `<option value="${x.day}">${esc(dayLabel(x.day))}</option>`).join('')
-      : '<option>Today</option>';
-    if (state.day) sel.value = state.day;
-    $('#subtitle').textContent = state.topics.length ? state.topics.map((t) => t.name).join(' · ') : 'Morning brief';
     if (state.topic !== null && !state.topics.some((t) => t.id === state.topic)) { state.topic = null; saveTopic(null); }
     renderTopicBar();
     renderFilters();
     renderBrief();
-    renderList();
+    renderBadge();
+    await loadItems(false);
     status(navigator.onLine ? '' : 'Offline – showing saved copy.');
   } catch (e) {
     status('Could not load: ' + errorMessage(e));
   }
 }
-
-$<HTMLSelectElement>('#day').onchange = (e) => {
-  if (e.target instanceof HTMLSelectElement) void load(e.target.value);
-};
 
 async function runAll(): Promise<void> {
   const token = await ensureToken();
@@ -365,22 +384,79 @@ $('#refresh').onclick = () => { void runAll(); };
 
 const topicsDlg = $<HTMLDialogElement>('#topics');
 
-const lines = (s: string): string[] => s.split('\n').map((l) => l.trim()).filter(Boolean);
-
-function parseFeedLine(line: string): TopicDraft['sources'][number] {
-  const bar = line.indexOf('|');
-  return bar < 0 ? { name: '', url: line } : { name: line.slice(0, bar).trim(), url: line.slice(bar + 1).trim() };
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', props: Partial<HTMLElementTagNameMap[K]> = {}): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  return Object.assign(e, props);
 }
 
-function parseWatchLine(line: string): TopicDraft['watch'][number] {
-  const eq = line.indexOf('=');
-  return eq < 0 ? { name: line, aliases: line } : { name: line.slice(0, eq).trim(), aliases: line.slice(eq + 1).trim() };
-}
-
-function field(label: string, control: HTMLInputElement | HTMLTextAreaElement): HTMLLabelElement {
-  const l = document.createElement('label');
+function field(label: string, control: HTMLElement): HTMLLabelElement {
+  const l = el('label');
   l.append(label, control);
   return l;
+}
+
+function textInput(name: string, value: string, placeholder: string, max?: number): HTMLInputElement {
+  const i = el('input', '', { name, value, placeholder });
+  if (max) i.maxLength = max;
+  i.setAttribute('autocapitalize', 'off'); i.spellcheck = false;
+  return i;
+}
+
+/** A tap-to-confirm remove button for a row. */
+function removeButton(label: string, row: HTMLElement): HTMLButtonElement {
+  const b = el('button', 'row-x', { type: 'button', textContent: '✕' });
+  b.setAttribute('aria-label', label);
+  b.onclick = () => row.remove();
+  return b;
+}
+
+/** Looks up a feed's own title once the address is typed, if this phone already has the admin token. */
+async function fillFeedName(url: HTMLInputElement, name: HTMLInputElement): Promise<void> {
+  const token = getToken();
+  if (!token || name.value.trim() || !/^https?:\/\/\S+$/.test(url.value.trim())) return;
+  try {
+    const r = await fetch(`/api/feed-title?url=${encodeURIComponent(url.value.trim())}`, { headers: { authorization: `Bearer ${token}` } });
+    const j = (await r.json()) as Partial<FeedTitleReply>;
+    if (r.ok && j.title && !name.value.trim()) name.value = j.title;
+  } catch { /* the name defaults to the site's address when saved */ }
+}
+
+function feedRow(name: string, address: string): HTMLElement {
+  const row = el('div', 'feed-row');
+  const url = textInput('feed-url', address, 'Feed address, https://…');
+  url.type = 'url'; url.inputMode = 'url';
+  const nm = textInput('feed-name', name, 'Name (filled in for you)', 40);
+  url.onchange = () => { void fillFeedName(url, nm); };
+  row.append(url, nm, removeButton('Remove feed', row));
+  return row;
+}
+
+function aliasChip(text: string): HTMLElement {
+  const c = el('span', 'alias', { textContent: text });
+  c.dataset.v = text;
+  const x = el('button', '', { type: 'button', textContent: '✕' });
+  x.setAttribute('aria-label', `Remove ${text}`);
+  x.onclick = () => c.remove();
+  c.append(x);
+  return c;
+}
+
+function watchRow(name: string, aliases: string[]): HTMLElement {
+  const row = el('div', 'watch-row');
+  const nm = textInput('watch-name', name, 'Name, e.g. Render', 40);
+  const chips = el('div', 'chips');
+  chips.append(...aliases.map(aliasChip));
+  const add = textInput('watch-alias', '', 'Add a phrase, then Enter');
+  add.enterKeyHint = 'done';
+  const commit = (): void => {
+    for (const part of add.value.split(',')) if (part.trim()) chips.append(aliasChip(part.trim()));
+    add.value = '';
+  };
+  add.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } };
+  add.onblur = commit;
+  row.append(nm, removeButton('Remove watch entry', row), chips, add);
+  return row;
 }
 
 function topicBlock(t: TopicConfig | null): HTMLElement {
@@ -392,13 +468,20 @@ function topicBlock(t: TopicConfig | null): HTMLElement {
   const focus = document.createElement('input');
   focus.name = 'focus'; focus.value = t?.focus ?? ''; focus.maxLength = 200;
   focus.placeholder = 'What matters to you in this Topic?';
-  const feeds = document.createElement('textarea');
-  feeds.name = 'feeds'; feeds.spellcheck = false; feeds.setAttribute('autocapitalize', 'off'); feeds.placeholder = 'The Hacker News | https://example.com/feed';
-  feeds.value = (t?.sources ?? []).filter((x) => x.kind === 'rss').map((x) => `${x.name} | ${x.url}`).join('\n');
-  const watch = document.createElement('textarea');
-  watch.name = 'watch'; watch.spellcheck = false; watch.placeholder = 'Render = render.com, render hosting';
-  watch.value = (t?.watch ?? []).map((w) => `${w.name} = ${w.aliases.join(', ')}`).join('\n');
-  box.append(field('Topic', name), field('Focus', focus), field('Feeds', feeds), field('Watch list', watch));
+  const feeds = el('div', 'rows');
+  feeds.append(...(t?.sources ?? []).filter((x) => x.kind === 'rss').map((x) => feedRow(x.name, x.url)));
+  const addFeed = el('button', 'btn-ghost', { type: 'button', textContent: 'Add feed' });
+  addFeed.onclick = () => { const r = feedRow('', ''); feeds.append(r); $<HTMLInputElement>('input', r).focus(); };
+  const watch = el('div', 'rows');
+  watch.append(...(t?.watch ?? []).map((w) => watchRow(w.name, w.aliases)));
+  const addWatch = el('button', 'btn-ghost', { type: 'button', textContent: 'Add watch entry' });
+  addWatch.onclick = () => { const r = watchRow('', []); watch.append(r); $<HTMLInputElement>('input', r).focus(); };
+  const section = (label: string, rows: HTMLElement, add: HTMLElement): HTMLElement => {
+    const sec = el('div', 'section');
+    sec.append(el('span', 'section-label', { textContent: label }), rows, add);
+    return sec;
+  };
+  box.append(field('Topic', name), field('Focus', focus), section('Feeds', feeds, addFeed), section('Watch list', watch, addWatch));
   if (t?.sources.some((x) => x.kind === 'cisa')) {
     const note = document.createElement('p');
     note.className = 'note'; note.textContent = 'CISA exploited vulnerabilities are always included.';
@@ -424,19 +507,23 @@ function topicBlock(t: TopicConfig | null): HTMLElement {
 }
 
 function readTopics(): TopicDraft[] {
-  return [...document.querySelectorAll<HTMLElement>('.topic-edit')].map((el) => {
-    const value = (n: string): string => $<HTMLInputElement | HTMLTextAreaElement>(`[name="${n}"]`, el).value;
+  return [...document.querySelectorAll<HTMLElement>('.topic-edit')].map((box) => {
+    const value = (n: string, root: ParentNode = box): string => $<HTMLInputElement>(`[name="${n}"]`, root).value.trim();
+    const rows = (sel: string): HTMLElement[] => [...box.querySelectorAll<HTMLElement>(sel)];
     return {
-      id: el.dataset.id ? Number(el.dataset.id) : null,
+      id: box.dataset.id ? Number(box.dataset.id) : null,
       name: value('name'),
       focus: value('focus'),
-      sources: lines(value('feeds')).map(parseFeedLine),
-      watch: lines(value('watch')).map(parseWatchLine),
+      sources: rows('.feed-row').map((r) => ({ name: value('feed-name', r), url: value('feed-url', r) })).filter((x) => x.url),
+      watch: rows('.watch-row').map((r) => ({
+        name: value('watch-name', r),
+        aliases: [...r.querySelectorAll<HTMLElement>('.alias')].map((a) => a.dataset.v ?? '').filter(Boolean),
+      })).filter((w) => w.name),
     };
   });
 }
 
-$('#topics-btn').onclick = async () => {
+async function openTopics(): Promise<void> {
   try {
     const { topics } = await getJSON<TopicsReply>('/api/topics');
     state.topics = topics;
@@ -446,7 +533,8 @@ $('#topics-btn').onclick = async () => {
   } catch (e) {
     toast('Could not load your topics: ' + errorMessage(e), 8000);
   }
-};
+}
+$('#topics-btn').onclick = () => { void openTopics(); };
 $('#topics-add').onclick = () => {
   const block = topicBlock(null);
   $('#topics-rows').append(block);
@@ -477,4 +565,4 @@ $<HTMLFormElement>('#topics-form').onsubmit = async (e) => {
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* offline support is optional */ });
-void load();
+void load().then(() => { if (location.hash === '#topics') void openTopics(); });

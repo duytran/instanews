@@ -14,6 +14,11 @@ export interface BriefSection {
 // A citation plus the space before it. Tolerates extras the model may add, e.g. "(#3, #4)".
 const MARK = /\s*\(#(\d+)[^)]*\)/g;
 
+/** Every Article id the Brief text cites. */
+export function citedIds(body: string): number[] {
+  return [...body.matchAll(/\(#(\d+)[^)]*\)/g)].map((m) => Number(m[1]));
+}
+
 /** One bullet -> its text without any citation, and the id of the first citation (or null). */
 export function splitCitation(line: string): BriefLine {
   const first = /\(#(\d+)[^)]*\)/.exec(line);

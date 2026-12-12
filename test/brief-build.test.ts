@@ -69,7 +69,7 @@ test('stories waiting for a summary are named in the status line', async () => {
   expect(d?.status).toMatch(/2 stories still waiting for a summary/);
 });
 
-test('Briefs older than 30 days are deleted', async () => {
+test('Briefs older than 7 days are deleted', async () => {
   const env = makeEnv({ AI: aiReplying(BODY) });
   await twoTopics(env);
   await env.DB.prepare("INSERT INTO digests (day, body, item_count, created_at) VALUES ('2020-01-01', 'old', 0, 'x')").run();
