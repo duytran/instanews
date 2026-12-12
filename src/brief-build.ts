@@ -4,7 +4,7 @@ import { loadTopics } from './topics.ts';
 import { localDay } from './day.ts';
 import { rankOf } from '../shared/rank.ts';
 
-const KEEP_DAYS = 30;
+const KEEP_DAYS = 7;
 const EMPTY_BODY = 'ACT NOW:\nNothing urgent.\nWORTH KNOWING:\n- No new stories in the last 24 hours.';
 
 interface BriefRow extends BriefArticle { url: string }

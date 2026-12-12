@@ -53,11 +53,17 @@ export interface DigestReply {
   sections: BriefSectionData[];
   days: { day: string; item_count: number }[];
   watch: string[];
+  /** The Articles the sections cite, so the Brief does not depend on the paged News list. */
+  cited: Article[];
 }
 
 /** GET /api/items */
 export interface ItemsReply {
   items: Article[];
+  /** Pass back as `cursor` for the next page; null on the last page. */
+  next: string | null;
+  /** Only when `since` was sent: how many Articles matching the same filters are newer than that time. */
+  fresh?: number;
 }
 
 /** Any failed reply. */
@@ -122,6 +128,11 @@ export interface TopicsSaveRequest {
 /** PUT /api/topics, reply */
 export interface TopicsSaveReply extends TopicsReply {
   rematched: number;
+}
+
+/** GET /api/feed-title, reply */
+export interface FeedTitleReply {
+  title: string | null;
 }
 
 export type Phase = 'collect' | 'digest';

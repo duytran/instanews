@@ -21,11 +21,9 @@
         <img src="/icon.svg" alt="" width="28" height="28">
         <div>
           <h1>InstaNews</h1>
-          <p id="subtitle">Morning brief</p>
         </div>
       </div>
       <div class="actions">
-        <select id="day" aria-label="Choose day"></select>
         <button id="refresh" class="icon-btn" aria-label="Fetch news now" title="Fetch news now">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
         </button>
@@ -69,9 +67,7 @@
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
-      <p class="hint">Each Topic has its own feeds and Watch list. <b>Feeds:</b> one per line, as a web address or
-        <code>Name | address</code>. <b>Watch list:</b> one per line, as <code>Name = phrase, phrase</code>
-        (whole-word, ignoring case; use <code>render.com</code> rather than <code>render</code>).</p>
+      <p class="hint">Each Topic has its own feeds and Watch list. Paste a feed address and its name fills in. A Watch list entry matches whole words, ignoring case; use <code>render.com</code> rather than <code>render</code>.</p>
       <div id="topics-rows"></div>
       <div class="sheet-foot">
         <p id="topics-error" class="error" role="alert" hidden></p>
@@ -91,7 +87,7 @@
         <code>wrangler secret put ADMIN_TOKEN</code>. Type it once; this phone remembers it.</p>
       <label class="field" for="token-input">Token</label>
       <div class="pw">
-        <input id="token-input" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <input id="token-input" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
         <button type="button" id="token-show" class="btn-ghost" aria-pressed="false">Show</button>
       </div>
       <p id="token-error" class="error" role="alert" hidden></p>

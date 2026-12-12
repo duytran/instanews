@@ -84,6 +84,13 @@ export function parseFeed(xml: string, source: string): FeedItem[] {
   return items;
 }
 
+/** The feed's own title (the text before its first item), shortened to fit a Source name; null if there is none. */
+export function feedTitle(xml: string): string | null {
+  const head = xml.split(/<item[\s>]|<entry[\s>]/i)[0] ?? '';
+  const t = stripHtml(tag(head, 'title')).replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+  return t ? t.slice(0, 40).trim() : null;
+}
+
 // Read only the first `maxBytes` of a response (KEV is ~2 MB, newest first).
 export async function fetchHead(url: string, maxBytes: number): Promise<string> {
   const res = await fetch(url, { headers: { 'User-Agent': UA } });

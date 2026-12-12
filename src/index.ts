@@ -1,4 +1,6 @@
 import { collectNext } from './collect.ts';
+import { citedIds } from '../shared/brief.ts';
+import { feedTitle, fetchHead } from './feeds.ts';
 import { summarizePending } from './summarize.ts';
 import { buildDigest } from './brief-build.ts';
 import { ensureSeeded, loadTopics, remainingSources, resetCollected, saveTopics } from './topics.ts';
@@ -6,6 +8,7 @@ import { validateTopics } from './topic-config.ts';
 import { localDay } from './day.ts';
 import { errorMessage, isRecord } from '../shared/util.ts';
 import type {
+  FeedTitleReply,
   ApiError, Article, Brief, BriefSectionData, DigestReply, ItemsReply, Phase, PhaseReport,
   TopicsReply, TopicsSaveReply,
 } from '../shared/types.ts';
@@ -17,9 +20,11 @@ const ARTICLE_COLUMNS: Record<keyof Article, true> = {
   id: true, url: true, title: true, source: true, published: true, summary: true,
   severity: true, tags: true, watch_hit: true, topic_id: true, also_in: true,
 };
+const ITEMS_PAGE = 30;
+const ITEMS_PAGE_MAX = 50;
 const ARTICLE_SELECT = Object.keys(ARTICLE_COLUMNS).join(', ');
 
-type Reply = DigestReply | ItemsReply | PhaseReport | TopicsReply | TopicsSaveReply | ApiError;
+type Reply = DigestReply | ItemsReply | PhaseReport | TopicsReply | TopicsSaveReply | FeedTitleReply | ApiError;
 
 const json = (data: Reply, status = 200): Response =>
   new Response(JSON.stringify(data), {
@@ -82,9 +87,16 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const { results: days } = await env.DB.prepare(
       'SELECT day, item_count FROM digests ORDER BY day DESC LIMIT 30').all<DigestReply['days'][number]>();
     const topics = await loadTopics(env);
+    const sections = row ? await sectionsFor(env, row) : [];
+    const ids = [...new Set(sections.flatMap((x) => citedIds(x.body)))].slice(0, 100);
+    const { results: cited } = ids.length
+      ? await env.DB.prepare(`SELECT ${ARTICLE_SELECT} FROM items WHERE id IN (${ids.map(() => '?').join(',')})`)
+        .bind(...ids).all<Article>()
+      : { results: [] as Article[] };
     return json({
       digest: row,
-      sections: row ? await sectionsFor(env, row) : [],
+      sections,
+      cited,
       days,
       watch: [...new Set(topics.flatMap((t) => t.watch.map((w) => w.name)))],
     });
@@ -103,11 +115,36 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       to = new Date(Date.now() + 3600e3).toISOString();
       from = new Date(Date.now() - 48 * 3600e3).toISOString();
     }
+    const sort = 'COALESCE(published, fetched_at)';
+    const limit = Math.min(Math.max(Math.trunc(Number(url.searchParams.get('limit'))) || ITEMS_PAGE, 1), ITEMS_PAGE_MAX);
+    const where = [`${sort} BETWEEN ? AND ?`];
+    const args: (string | number)[] = [from, to];
+    const topic = Number(url.searchParams.get('topic'));
+    if (Number.isInteger(topic) && topic > 0) { where.push('topic_id = ?'); args.push(topic); }
+    if (url.searchParams.get('watch') === '1') where.push('watch_hit IS NOT NULL');
+    if (url.searchParams.get('urgent') === '1') where.push("severity IN ('critical', 'must-read', 'high')");
+    const since = url.searchParams.get('since');
+    const fresh = since && !Number.isNaN(Date.parse(since))
+      ? (await env.DB.prepare(`SELECT COUNT(*) AS n FROM items WHERE ${where.join(' AND ')} AND ${sort} > ?`)
+        .bind(...args, new Date(since).toISOString()).first<{ n: number }>())?.n ?? 0
+      : undefined;
+    // Keyset paging: the cursor is the last row's sort time and id, so each page costs the same however deep it is.
+    const cursor = url.searchParams.get('cursor');
+    const at = cursor ? cursor.lastIndexOf('|') : -1;
+    const lastId = at > 0 && cursor ? Number(cursor.slice(at + 1)) : NaN;
+    if (cursor) {
+      if (!Number.isInteger(lastId)) return json({ error: 'bad cursor' }, 400);
+      const lastSort = cursor.slice(0, at);
+      where.push(`(${sort} < ? OR (${sort} = ? AND id < ?))`);
+      args.push(lastSort, lastSort, lastId);
+    }
     const { results } = await env.DB.prepare(
-      `SELECT ${ARTICLE_SELECT} FROM items
-       WHERE COALESCE(published, fetched_at) BETWEEN ? AND ?
-       ORDER BY COALESCE(published, fetched_at) DESC LIMIT 200`).bind(from, to).all<Article>();
-    return json({ items: results });
+      `SELECT ${ARTICLE_SELECT}, ${sort} AS sort_key FROM items WHERE ${where.join(' AND ')}
+       ORDER BY ${sort} DESC, id DESC LIMIT ?`).bind(...args, limit + 1).all<Article & { sort_key: string }>();
+    const page = results.slice(0, limit);
+    const last = page[page.length - 1];
+    const next = results.length > limit && last ? `${last.sort_key}|${last.id}` : null;
+    return json({ items: page.map(({ sort_key: _k, ...it }) => it), next, ...(fresh === undefined ? {} : { fresh }) });
   }
 
   if (p === '/api/topics') {
@@ -123,6 +160,16 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       return json({ topics: await loadTopics(env), max_topics: max, rematched });
     }
     return json({ error: 'method not allowed' }, 405);
+  }
+
+  if (p === '/api/feed-title' && req.method === 'GET') {
+    if (!authorized(req, env)) return json({ error: 'unauthorized' }, 401);
+    const address = url.searchParams.get('url') || '';
+    try {
+      const u = new URL(address);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('protocol');
+    } catch { return json({ error: 'not a web address' }, 400); }
+    try { return json({ title: feedTitle(await fetchHead(address, 20_000)) }); } catch { return json({ title: null }); }
   }
 
   if (p === '/api/run' && req.method === 'POST') {
