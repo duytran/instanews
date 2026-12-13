@@ -8,6 +8,7 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Changed
 
+- **Dark system colours on the installed app.** The manifest's `theme_color` and `background_color` are now the dark `#121513` (were cream), so Android no longer shows a light strip under the nav bar or a light splash screen. Remove and re-add the app to the home screen to pick it up.
 - **New app icon.** A news sheet under a rising sun replaces the shield: `icon.svg` has a transparent background (browser tab and header logo), and `icon-192.png` / `icon-512.png` sit on a dark background, kept inside the maskable safe zone, for the home screen.
 - **News list is paged.** `GET /api/items` returns 30 Articles at a time (`limit` up to 50, `cursor` for the next page) and filters by Topic, Watch list and urgency on the server; the News screen has a **Load more** button. The Brief's cited Articles now come with `GET /api/digest` (`cited`). New migration `0002_items_sort_index.sql` (applied by `scripts/deploy.sh`).
 - **Keep 7 days.** The morning run now deletes Articles and Briefs older than 7 days (it was 30).
