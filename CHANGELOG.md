@@ -14,7 +14,7 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Removed
 
-- **Refresh button in the header.** **Fetch news now** moved into the Topics sheet, so the home screen is clean; it closes the sheet and shows progress in the header.
+- **Refresh button in the header.** **Fetch news now** moved into the Settings sheet (the Topics tab is now **Settings**, with a gear icon), so the home screen is clean; it closes the sheet and shows progress in the header.
 - **Subtitle and "All news" chip.** The header no longer lists the Topics (the Topic strip does), and Watch list and Urgent are now toggles you can combine.
 - **Day picker.** The header no longer has the "Yesterday" dropdown; the Brief always shows the latest day.
 
