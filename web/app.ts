@@ -380,6 +380,30 @@ async function runAll(): Promise<void> {
 }
 $('#refresh').onclick = () => { void runAll(); };
 
+// ---- Appearance ---------------------------------------------------------------------
+
+type Theme = 'system' | 'light' | 'dark';
+const THEME_KEY = 'instanews.theme';
+const THEME_COLOR = { light: '#faf9f7', dark: '#121513' };
+const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+const metaDefaults = metas.map((m) => m.content);
+function savedTheme(): Theme {
+  try { const v = localStorage.getItem(THEME_KEY); return v === 'light' || v === 'dark' ? v : 'system'; } catch { return 'system'; }
+}
+function applyTheme(theme: Theme): void {
+  if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+  metas.forEach((m, i) => { m.content = theme === 'system' ? (metaDefaults[i] ?? m.content) : THEME_COLOR[theme]; });
+  document.querySelectorAll<HTMLButtonElement>('#theme button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.theme === theme)));
+}
+document.querySelectorAll<HTMLButtonElement>('#theme button').forEach((b) => {
+  b.onclick = () => {
+    const t = b.dataset.theme as Theme;
+    try { if (t === 'system') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch { /* storage unavailable */ }
+    applyTheme(t);
+  };
+});
+applyTheme(savedTheme());
+
 // ---- Topics editor ------------------------------------------------------------
 
 const topicsDlg = $<HTMLDialogElement>('#topics');

@@ -13,6 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="/style.css">
+  <script>try{var t=localStorage.getItem('instanews.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
   <header class="top">
@@ -63,6 +64,11 @@
         </button>
       </div>
       <p class="hint">Each Topic has its own feeds and Watch list. Paste a feed address and its name fills in. A Watch list entry matches whole words, ignoring case; use <code>render.com</code> rather than <code>render</code>.</p>
+      <div class="seg" id="theme" role="radiogroup" aria-label="Appearance">
+        <button type="button" role="radio" data-theme="system">System</button>
+        <button type="button" role="radio" data-theme="light">Light</button>
+        <button type="button" role="radio" data-theme="dark">Dark</button>
+      </div>
       <div class="fetch-row">
         <button type="button" id="refresh" class="btn-ghost">Fetch news now</button>
         <span class="hint">Collects every feed and writes a new Brief.</span>
