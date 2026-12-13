@@ -347,7 +347,7 @@ async function runAll(): Promise<void> {
   const bar = $('#progress');
   const fill = $('div', bar);
   const label = $('span', bar);
-  btn.classList.add('spin'); btn.disabled = true; bar.hidden = false;
+  topicsDlg.close(); btn.disabled = true; bar.hidden = false;
   const call = async (query: string): Promise<PhaseReport> => {
     const r = await fetch(`/api/run?${query}`, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
     if (r.status === 401) { setToken(''); throw new Error('wrong token'); }
@@ -375,7 +375,7 @@ async function runAll(): Promise<void> {
   } catch (e) {
     toast('Refresh failed: ' + errorMessage(e), 8000);
   } finally {
-    btn.classList.remove('spin'); btn.disabled = false; bar.hidden = true;
+    btn.disabled = false; bar.hidden = true;
   }
 }
 $('#refresh').onclick = () => { void runAll(); };

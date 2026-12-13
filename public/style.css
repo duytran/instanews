@@ -57,7 +57,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand h1 { font-size: 17px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin: 0; line-height: 1.2; }
 .brand p { font-size: 12px; margin: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.actions { display: flex; gap: 8px; align-items: center; }
+.fetch-row { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.fetch-row .hint { margin: 0; }
 select {
   min-height: 44px; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
   padding: 0 10px; font-size: 14px; max-width: 150px;
@@ -66,8 +67,6 @@ select {
   display: grid; place-items: center; width: 44px; height: 44px;
   border-radius: 12px; border: 1px solid var(--line); background: var(--card); cursor: pointer; color: var(--text);
 }
-.icon-btn.spin svg { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* Topic strip: filters the Brief and the news list. */
 .topicbar { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 10px; scrollbar-width: none; }
