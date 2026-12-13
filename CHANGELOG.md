@@ -20,6 +20,7 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Added
 
+- **Light / dark switch.** Settings has an Appearance control (System, Light, Dark); the choice is remembered on this device and System follows the phone.
 - **Easier Topics editor.** Feeds are one row each (address, name, remove) and the name fills in from the feed once this device has the admin token; Watch list phrases are chips. Open the editor directly at `/#topics`. The admin token field now allows password-manager autofill. New `GET /api/feed-title` (admin token) looks up a feed's title.
 - **Deploy from GitHub.** A manual `Deploy` workflow (Actions → Deploy → Run workflow) runs
   `scripts/deploy.sh` on GitHub after a reviewer approves the `production` environment. It starts as a dry
