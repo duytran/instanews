@@ -176,14 +176,6 @@ dialog { width: min(92vw, 560px); max-height: 88vh; overflow: auto; background: 
   border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 dialog h2 { margin: 0; font-size: 20px; font-weight: 600; }
-/* On a phone the Topics editor is a full-screen sheet with its buttons pinned to the bottom. */
-@media (max-width: 600px) {
-  dialog.sheet {
-    width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border: 0; border-radius: 0;
-    padding: calc(10px + env(safe-area-inset-top)) 16px 0; background: var(--bg);
-  }
-}
-.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .sheet-foot {
   position: sticky; bottom: 0; margin: 0 -16px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
   background: var(--bg); border-top: 1px solid var(--line);
@@ -235,3 +227,47 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .alias button { background: none; border: 0; color: inherit; min-width: 32px; min-height: 32px; cursor: pointer; }
 .row-x { background: none; border: 1px solid var(--line); border-radius: 12px; min-width: 44px; min-height: 44px; cursor: pointer; color: var(--muted); }
 .list .more { list-style: none; text-align: center; padding: 8px 0 16px; }
+
+/* Settings page: desktop only (after the Figma "Settings" screens). A phone keeps Brief and News and has no Settings tab. */
+:root { --side-w: 280px; }
+.settings .pane { max-width: 960px; }
+.settings .page-title { display: inline-block; font-size: 48px; margin: 8px 0 20px; padding-bottom: 6px; border-bottom: 3px solid var(--accent-bright); }
+.settings .hint.lead { max-width: 90ch; margin-bottom: 20px; }
+.pane-label { margin: 28px 0 12px; font-size: 16px; font-weight: 500; }
+.settings .btn, .settings .btn-ghost { border-radius: 99px; padding: 0 26px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.settings .btn-ghost { border-color: var(--accent); color: var(--accent); }
+.settings .btn-ghost.danger { color: var(--crit); border-color: var(--crit); }
+.settings .sheet-foot { bottom: 0; margin: 0; padding: 12px 0 16px; }
+
+.side { position: fixed; inset: 0 auto 0 0; width: var(--side-w); z-index: 4; overflow-y: auto; padding: 28px 0; background: var(--raised); }
+.side-brand { display: flex; align-items: center; gap: 10px; padding: 0 28px; font-size: 20px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.side-back { display: flex; align-items: center; gap: 12px; margin: 28px 0 0; padding: 10px 28px; border: 0; background: none; cursor: pointer; font-size: 15px; }
+.side-label { margin: 44px 0 6px; padding: 0 30px; font-size: 14px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.side-nav button { display: block; width: calc(100% - 38px); margin: 2px 0; padding: 11px 28px; border: 0; border-radius: 0 99px 99px 0; background: none; cursor: pointer; text-align: left; font-size: 15px; }
+.side-nav button[aria-current="page"] { background: var(--amber); color: var(--on-amber); font-weight: 600; }
+
+.swatches { display: flex; gap: 20px; }
+.swatches button { display: grid; justify-items: center; gap: 8px; padding: 0; border: 0; background: none; cursor: pointer; font-size: 13px; color: var(--muted); }
+.sw { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); }
+.sw-system { background: linear-gradient(90deg, #faf9f7 50%, #121513 50%); }
+.sw-light { background: #faf9f7; }
+.sw-dark { background: #121513; }
+.swatches button[aria-checked="true"] { color: var(--text); font-weight: 600; }
+.swatches button[aria-checked="true"] .sw { border-color: var(--accent-bright); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-bright); }
+
+@media (max-width: 899px) {
+  .nav button[data-tab="settings"], #settings { display: none !important; }
+  .nav { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 900px) {
+  .nav { grid-template-columns: repeat(3, 120px); justify-content: center; gap: 8px; }
+  /* Settings takes the whole window: its own sidebar replaces the header and the tab bar. */
+  body:has(#settings:not([hidden])) .top .bar,
+  body:has(#settings:not([hidden])) .topicbar,
+  body:has(#settings:not([hidden])) .nav,
+  body:has(#settings:not([hidden])) .status { display: none; }
+  body:has(#settings:not([hidden])) .top { margin-left: var(--side-w); padding-top: 0; }
+  body:has(#settings:not([hidden])) main { max-width: none; margin-left: var(--side-w); padding: 24px 56px 40px; }
+  #topics-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; align-items: start; }
+  #topics-rows .topic-edit { margin-bottom: 0; }
+}

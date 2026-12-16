@@ -278,17 +278,46 @@ $('#list').addEventListener('click', (e) => {
   if (it) void share(it.title, `${it.title}\n\n${it.summary || ''}`, it.url);
 });
 
+/** The Settings page is for a desktop screen: a phone has no room for the editor, so it never shows there. */
+const desktop = window.matchMedia('(min-width: 900px)');
+
+type Tab = 'brief' | 'news' | 'settings';
+function showTab(tab: Tab): void {
+  document.querySelectorAll<HTMLButtonElement>('.nav button[data-tab]').forEach((x) => {
+    if (x.dataset.tab === tab) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+  });
+  $('#brief').hidden = tab !== 'brief';
+  $('#news').hidden = tab !== 'news';
+  $('#settings').hidden = tab !== 'settings';
+  if (tab === 'news') { markNewsSeen(); state.fresh = 0; renderBadge(); }
+  if (tab === 'settings') { showPane('topics'); void loadSettings(); }
+  const hash = tab === 'settings' ? '#settings' : '';
+  if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
+  window.scrollTo(0, 0);
+}
 document.querySelectorAll<HTMLButtonElement>('.nav button[data-tab]').forEach((b) => {
-  b.onclick = () => {
-    document.querySelectorAll('.nav button[data-tab]').forEach((x) => {
-      if (x === b) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
-    });
-    $('#brief').hidden = b.dataset.tab !== 'brief';
-    $('#news').hidden = b.dataset.tab !== 'news';
-    if (b.dataset.tab === 'news') { markNewsSeen(); state.fresh = 0; renderBadge(); }
-    window.scrollTo(0, 0);
-  };
+  b.onclick = () => showTab(b.dataset.tab === 'news' ? 'news' : b.dataset.tab === 'settings' ? 'settings' : 'brief');
 });
+// Typing #settings into the address bar of an open page opens (or, with an empty hash, leaves) Settings.
+type Pane = 'topics' | 'appearance' | 'fetch';
+function showPane(pane: Pane): void {
+  document.querySelectorAll<HTMLButtonElement>('.side-nav button[data-pane]').forEach((x) => {
+    if (x.dataset.pane === pane) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+  });
+  for (const name of ['topics', 'appearance', 'fetch']) $(`#pane-${name}`).hidden = name !== pane;
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll<HTMLButtonElement>('.side-nav button[data-pane]').forEach((b) => {
+  b.onclick = () => showPane(b.dataset.pane === 'appearance' ? 'appearance' : b.dataset.pane === 'fetch' ? 'fetch' : 'topics');
+});
+$('#settings-back').onclick = () => showTab('brief');
+
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#settings' || location.hash === '#topics') { if (desktop.matches) showTab('settings'); }
+  else if (!$('#settings').hidden) showTab('brief');
+});
+// A window made narrower while Settings is open (or a phone turned) leaves the page.
+desktop.addEventListener('change', () => { if (!desktop.matches && !$('#settings').hidden) showTab('brief'); });
 
 // ---- Loading ------------------------------------------------------------------
 
@@ -347,7 +376,7 @@ async function runAll(): Promise<void> {
   const bar = $('#progress');
   const fill = $('div', bar);
   const label = $('span', bar);
-  topicsDlg.close(); btn.disabled = true; bar.hidden = false;
+  btn.disabled = true; bar.hidden = false;
   const call = async (query: string): Promise<PhaseReport> => {
     const r = await fetch(`/api/run?${query}`, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
     if (r.status === 401) { setToken(''); throw new Error('wrong token'); }
@@ -406,8 +435,6 @@ applyTheme(savedTheme());
 
 // ---- Topics editor ------------------------------------------------------------
 
-const topicsDlg = $<HTMLDialogElement>('#topics');
-
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', props: Partial<HTMLElementTagNameMap[K]> = {}): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -427,7 +454,7 @@ function textInput(name: string, value: string, placeholder: string, max?: numbe
   return i;
 }
 
-/** A tap-to-confirm remove button for a row. */
+/** A remove button for a row. */
 function removeButton(label: string, row: HTMLElement): HTMLButtonElement {
   const b = el('button', 'row-x', { type: 'button', textContent: '✕' });
   b.setAttribute('aria-label', label);
@@ -522,7 +549,7 @@ function topicBlock(t: TopicConfig | null): HTMLElement {
   let armed = 0;
   remove.onclick = () => {
     if (armed) { window.clearTimeout(armed); box.remove(); return; }
-    remove.textContent = 'Tap again to remove';
+    remove.textContent = 'Click again to remove';
     remove.classList.add('danger');
     armed = window.setTimeout(() => { armed = 0; remove.textContent = 'Remove topic'; remove.classList.remove('danger'); }, 3000);
   };
@@ -547,26 +574,24 @@ function readTopics(): TopicDraft[] {
   });
 }
 
-async function openTopics(): Promise<void> {
+/** Fills the Settings page with the saved Topics (also drops edits that were not saved). */
+async function loadSettings(): Promise<void> {
   try {
     const { topics } = await getJSON<TopicsReply>('/api/topics');
     state.topics = topics;
     $('#topics-rows').replaceChildren(...topics.map((t) => topicBlock(t)));
     $('#topics-error').hidden = true;
-    topicsDlg.showModal();
   } catch (e) {
     toast('Could not load your topics: ' + errorMessage(e), 8000);
   }
 }
-$('#topics-btn').onclick = () => { void openTopics(); };
 $('#topics-add').onclick = () => {
   const block = topicBlock(null);
   $('#topics-rows').append(block);
   block.scrollIntoView({ block: 'center' });
   $<HTMLInputElement>('[name="name"]', block).focus();
 };
-$('#topics-cancel').onclick = () => topicsDlg.close();
-$('#topics-close').onclick = () => topicsDlg.close();
+$('#topics-cancel').onclick = () => { void loadSettings(); };
 
 $<HTMLFormElement>('#topics-form').onsubmit = async (e) => {
   e.preventDefault();
@@ -584,9 +609,10 @@ $<HTMLFormElement>('#topics-form').onsubmit = async (e) => {
   if (r.status === 401) { setToken(''); return fail('Wrong admin token. Try again.'); }
   if (!r.ok) return fail(j.error || `HTTP ${r.status}`);
   setToken(token);
-  topicsDlg.close();
-  await load(state.day);
+  err.hidden = true;
+  toast('Saved');
+  await Promise.all([load(state.day), loadSettings()]);
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* offline support is optional */ });
-void load().then(() => { if (location.hash === '#topics') void openTopics(); });
+void load().then(() => { if (desktop.matches && (location.hash === '#settings' || location.hash === '#topics')) showTab('settings'); });
