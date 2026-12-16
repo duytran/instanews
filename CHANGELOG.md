@@ -8,7 +8,8 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Changed
 
-- The whole app (Brief, News, Settings) now follows the shadcn/ui "neutral" style, written as plain CSS with no library: white or near-black surfaces, thin grey borders, small radius, a dark primary button, Inter instead of Montserrat (self-hosted, about 58 KB), and severity badges kept for story labels. Green is no longer the main colour. In dark mode, borders are soft see-through white lines (as in shadcn) instead of solid grey, so cards blend more smoothly.
+- **Lime theme.** The colours now come from shadcn's theme picker: olive-tinted greys with a lime primary (buttons, selected chips, progress bar), in light and dark. Muted text is a little darker than the picker's value so it stays readable on white.
+- The whole app (Brief, News, Settings) now follows the shadcn/ui "neutral" style, written as plain CSS with no library: white or near-black surfaces, thin grey borders, small radius, a dark primary button, IBM Plex Sans for text and Space Grotesk for headings instead of Montserrat (self-hosted, about 88 KB), and severity badges kept for story labels. In dark mode, borders are soft see-through white lines (as in shadcn) instead of solid grey, so cards blend more smoothly.
 
 - **News empty state explains itself.** An empty News list says either "No stories yet" with a **Fetch news now** button, or "No stories match" with **Show everything** when a Topic or filter is chosen (it was only "Nothing here.").
 - **Bigger text and touch targets.** No text is smaller than 12 px (tab labels, chips, Brief card labels were 11 px), and the Topic chips, the Watch list / Urgent filters and **Share** are at least 44 px tall.
