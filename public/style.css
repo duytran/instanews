@@ -41,10 +41,10 @@
     --card: #171717; --card-foreground: #fafafa;
     --primary: #fafafa; --primary-foreground: #171717;
     --secondary: #262626; --secondary-foreground: #fafafa;
-    --muted: #262626; --muted-foreground: #a3a3a3;
+    --muted: #262626; --muted-foreground: #a1a1a1;
     --accent: #262626; --accent-foreground: #fafafa;
     --destructive: #ff6467;
-    --border: #2a2a2a; --input: #333333; --ring: #a3a3a3;
+    --border: rgb(255 255 255 / .1); --input: rgb(255 255 255 / .15); --ring: #737373;
     --success: #4ade80; --success-soft: #0d2a1b; --success-border: #14532d;
     --alert: #1f1a0d; --alert-border: #4a3a14;
     --crit: #ff8a80; --crit-soft: #3a1714; --high: #ffb366; --high-soft: #3a2410;
@@ -59,10 +59,10 @@
   --card: #171717; --card-foreground: #fafafa;
   --primary: #fafafa; --primary-foreground: #171717;
   --secondary: #262626; --secondary-foreground: #fafafa;
-  --muted: #262626; --muted-foreground: #a3a3a3;
+  --muted: #262626; --muted-foreground: #a1a1a1;
   --accent: #262626; --accent-foreground: #fafafa;
   --destructive: #ff6467;
-  --border: #2a2a2a; --input: #333333; --ring: #a3a3a3;
+  --border: rgb(255 255 255 / .1); --input: rgb(255 255 255 / .15); --ring: #737373;
   --success: #4ade80; --success-soft: #0d2a1b; --success-border: #14532d;
   --alert: #1f1a0d; --alert-border: #4a3a14;
   --crit: #ff8a80; --crit-soft: #3a1714; --high: #ffb366; --high-soft: #3a2410;
