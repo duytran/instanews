@@ -190,6 +190,8 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .btn-ghost.danger { color: var(--crit); border-color: var(--crit); }
 .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .sheet-foot .dialog-actions { margin-top: 0; }
+.sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sheet-foot .error { margin: 0; }
 .error { color: var(--crit); font-size: 14px; margin: 8px 0 0; }
 
 /* Topics */
@@ -305,3 +307,16 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .icon-action.remove:hover { background: var(--crit-soft); color: var(--crit); }
 .icon-action.danger, .icon-action.danger:hover { background: var(--crit); color: #fff; }
 .topic-edit > summary .icon-action { margin-left: 4px; }
+
+/* Unsaved changes, errors on the field itself, disabled buttons, the Access pane. */
+.foot-msg { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.dirty-note { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--high); }
+.dirty-note::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--high); }
+.side-nav button.dirty::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--high); vertical-align: middle; }
+.btn:disabled, .btn-ghost:disabled { opacity: .45; cursor: not-allowed; }
+.topic-edit input.invalid { border-color: var(--crit); box-shadow: 0 0 0 2px var(--crit-soft); }
+.topic-edit.has-error { border-color: var(--crit); }
+.topic-edit.has-error > summary .topic-name { color: var(--crit); }
+.settings .access { max-width: 520px; }
+.settings .access .pw input { background: var(--card); }
+.dialog-actions.start { justify-content: flex-start; }

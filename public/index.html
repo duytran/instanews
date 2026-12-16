@@ -47,20 +47,24 @@
           <button type="button" data-pane="topics" aria-current="page">Topics</button>
           <button type="button" data-pane="appearance">Appearance</button>
           <button type="button" data-pane="fetch">Fetch news</button>
+          <button type="button" data-pane="access">Access</button>
         </nav>
       </aside>
 
       <div class="pane" id="pane-topics">
         <h2 class="page-title">Topics</h2>
         <p class="hint lead">Each Topic has its own feeds and Watch list. Paste a feed address and its name fills in. A Watch list entry matches whole words, ignoring case; use <code>render.com</code> rather than <code>render</code>.</p>
-        <form id="topics-form">
+        <form id="topics-form" novalidate>
           <div id="topics-rows"></div>
           <div class="sheet-foot">
-            <p id="topics-error" class="error" role="alert" hidden></p>
+            <div class="foot-msg">
+              <p id="topics-error" class="error" role="alert" hidden></p>
+              <span id="topics-dirty" class="dirty-note" hidden>Unsaved changes</span>
+            </div>
             <div class="dialog-actions">
               <button type="button" id="topics-add" class="btn-ghost">Add topic</button>
-              <button type="button" id="topics-cancel" class="btn-ghost">Discard changes</button>
-              <button type="submit" class="btn">Save</button>
+              <button type="button" id="topics-cancel" class="btn-ghost" disabled>Discard changes</button>
+              <button type="submit" id="topics-save" class="btn" disabled>Save</button>
             </div>
           </div>
         </form>
@@ -80,6 +84,23 @@
         <h2 class="page-title">Fetch news</h2>
         <p class="hint lead">Collects every feed and writes a new Brief. This is the same run that happens each morning.</p>
         <button type="button" id="refresh" class="btn">Fetch news now</button>
+      </div>
+      <div class="pane" id="pane-access" hidden>
+        <h2 class="page-title">Access</h2>
+        <p class="hint lead">Saving Topics and fetching news need the token you set with <code>wrangler secret put ADMIN_TOKEN</code>. Type it once; it is kept in this browser only.</p>
+        <form id="access-form" class="access" autocomplete="on">
+          <label class="field" for="access-input">Admin token</label>
+          <div class="pw">
+            <input id="access-input" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <button type="button" id="access-show" class="btn-ghost" aria-pressed="false">Show</button>
+          </div>
+          <p id="access-status" class="hint" role="status"></p>
+          <p id="access-error" class="error" role="alert" hidden></p>
+          <div class="dialog-actions start">
+            <button type="submit" class="btn">Save token</button>
+            <button type="button" id="access-clear" class="btn-ghost">Remove token</button>
+          </div>
+        </form>
       </div>
     </section>
   </main>
