@@ -246,7 +246,16 @@ const articleDay = (it: Article): string => {
 
 function renderList(): void {
   const items = state.items;
-  if (!items.length) { $('#list').innerHTML = '<li class="empty">Nothing here.</li>'; return; }
+  if (!items.length) {
+    // Say why the list is empty and offer the way out.
+    const narrowed = state.filters.size > 0 || state.topic !== null;
+    $('#list').innerHTML = narrowed
+      ? `<li class="empty"><p class="empty-title">No stories match</p><p>Nothing fits the Topic and filters you chose.</p>
+          <button type="button" id="clear-filters" class="btn-ghost">Show everything</button></li>`
+      : `<li class="empty"><p class="empty-title">No stories yet</p><p>Stories appear here as the feeds are collected each morning. You can fetch them now.</p>
+          <button type="button" id="news-fetch" class="btn">Fetch news now</button></li>`;
+    return;
+  }
   const groups = new Map<string, Article[]>();
   for (const it of items) groups.set(articleDay(it), [...(groups.get(articleDay(it)) ?? []), it]);
   const keys = [...groups.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : b.localeCompare(a)));
@@ -274,6 +283,12 @@ $('#list').addEventListener('click', (e) => {
   const target = e.target;
   if (!(target instanceof Element)) return;
   if (target.closest('#more')) { void loadItems(true); return; }
+  if (target.closest('#clear-filters')) {
+    state.filters.clear(); state.topic = null; saveTopic(null);
+    renderTopicBar(); renderFilters(); renderBrief(); void loadItems(false);
+    return;
+  }
+  if (target.closest('#news-fetch')) { void runAll(); return; }
   const sum = target.closest<HTMLElement>('.sum');
   if (sum) { sum.classList.toggle('open'); return; }
   const b = target.closest<HTMLElement>('.share');
@@ -634,10 +649,9 @@ function readTopics(): TopicDraft[] {
 let savedSnapshot = '[]';
 const snapshot = (): string => JSON.stringify(readTopics());
 const isDirty = (): boolean => snapshot() !== savedSnapshot;
-/** Save and Discard work only while there is something to save; a note and a dot on the sidebar say so. */
+/** Discard works only while there is something to discard; a note and a dot on the sidebar show unsaved edits. Save stays enabled and says so when there is nothing to save. */
 function refreshDirty(): void {
   const dirty = isDirty();
-  $<HTMLButtonElement>('#topics-save').disabled = !dirty;
   $<HTMLButtonElement>('#topics-cancel').disabled = !dirty;
   $('#topics-dirty').hidden = !dirty;
   $('.side-nav [data-pane="topics"]').classList.toggle('dirty', dirty);
@@ -741,6 +755,7 @@ $('#topics-form').addEventListener('input', () => { clearProblems(); refreshDirt
 $<HTMLFormElement>('#topics-form').onsubmit = async (e) => {
   e.preventDefault();
   clearProblems();
+  if (!isDirty()) { toast('Nothing to save: no changes yet.', 3000); return; }
   const problem = firstProblem();
   if (problem) return showProblem(problem);
   const token = await ensureToken();
