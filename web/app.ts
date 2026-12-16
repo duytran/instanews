@@ -81,7 +81,11 @@ function askToken(): Promise<string | null> {
 }
 
 async function ensureToken(): Promise<string | null> {
-  return getToken() || askToken();
+  const saved = getToken();
+  if (saved) return saved;
+  // On the Settings page the token has its own pane; the popup is only for the phone screens.
+  if (!$('#settings').hidden) { goToAccess('Add your admin token first.'); return null; }
+  return askToken();
 }
 
 let toastTimer = 0;
@@ -242,7 +246,16 @@ const articleDay = (it: Article): string => {
 
 function renderList(): void {
   const items = state.items;
-  if (!items.length) { $('#list').innerHTML = '<li class="empty">Nothing here.</li>'; return; }
+  if (!items.length) {
+    // Say why the list is empty and offer the way out.
+    const narrowed = state.filters.size > 0 || state.topic !== null;
+    $('#list').innerHTML = narrowed
+      ? `<li class="empty"><p class="empty-title">No stories match</p><p>Nothing fits the Topic and filters you chose.</p>
+          <button type="button" id="clear-filters" class="btn-ghost">Show everything</button></li>`
+      : `<li class="empty"><p class="empty-title">No stories yet</p><p>Stories appear here as the feeds are collected each morning. You can fetch them now.</p>
+          <button type="button" id="news-fetch" class="btn">Fetch news now</button></li>`;
+    return;
+  }
   const groups = new Map<string, Article[]>();
   for (const it of items) groups.set(articleDay(it), [...(groups.get(articleDay(it)) ?? []), it]);
   const keys = [...groups.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : b.localeCompare(a)));
@@ -270,6 +283,12 @@ $('#list').addEventListener('click', (e) => {
   const target = e.target;
   if (!(target instanceof Element)) return;
   if (target.closest('#more')) { void loadItems(true); return; }
+  if (target.closest('#clear-filters')) {
+    state.filters.clear(); state.topic = null; saveTopic(null);
+    renderTopicBar(); renderFilters(); renderBrief(); void loadItems(false);
+    return;
+  }
+  if (target.closest('#news-fetch')) { void runAll(); return; }
   const sum = target.closest<HTMLElement>('.sum');
   if (sum) { sum.classList.toggle('open'); return; }
   const b = target.closest<HTMLElement>('.share');
@@ -278,17 +297,50 @@ $('#list').addEventListener('click', (e) => {
   if (it) void share(it.title, `${it.title}\n\n${it.summary || ''}`, it.url);
 });
 
+/** The Settings page is for a desktop screen: a phone has no room for the editor, so it never shows there. */
+const desktop = window.matchMedia('(min-width: 900px)');
+
+type Tab = 'brief' | 'news' | 'settings';
+function showTab(tab: Tab): void {
+  document.querySelectorAll<HTMLButtonElement>('.nav button[data-tab]').forEach((x) => {
+    if (x.dataset.tab === tab) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+  });
+  $('#brief').hidden = tab !== 'brief';
+  $('#news').hidden = tab !== 'news';
+  $('#settings').hidden = tab !== 'settings';
+  if (tab === 'news') { markNewsSeen(); state.fresh = 0; renderBadge(); }
+  // Coming back to Settings keeps edits that were not saved yet; otherwise it shows what is saved.
+  if (tab === 'settings') { showPane('topics'); if (!isDirty()) void loadSettings(); }
+  const hash = tab === 'settings' ? '#settings' : '';
+  if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
+  window.scrollTo(0, 0);
+}
 document.querySelectorAll<HTMLButtonElement>('.nav button[data-tab]').forEach((b) => {
-  b.onclick = () => {
-    document.querySelectorAll('.nav button[data-tab]').forEach((x) => {
-      if (x === b) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
-    });
-    $('#brief').hidden = b.dataset.tab !== 'brief';
-    $('#news').hidden = b.dataset.tab !== 'news';
-    if (b.dataset.tab === 'news') { markNewsSeen(); state.fresh = 0; renderBadge(); }
-    window.scrollTo(0, 0);
-  };
+  b.onclick = () => showTab(b.dataset.tab === 'news' ? 'news' : b.dataset.tab === 'settings' ? 'settings' : 'brief');
 });
+// Typing #settings into the address bar of an open page opens (or, with an empty hash, leaves) Settings.
+type Pane = 'topics' | 'appearance' | 'fetch' | 'access';
+const PANES: Pane[] = ['topics', 'appearance', 'fetch', 'access'];
+const isPane = (v: string | undefined): v is Pane => PANES.some((p) => p === v);
+function showPane(pane: Pane): void {
+  document.querySelectorAll<HTMLButtonElement>('.side-nav button[data-pane]').forEach((x) => {
+    if (x.dataset.pane === pane) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+  });
+  for (const name of PANES) $(`#pane-${name}`).hidden = name !== pane;
+  if (pane === 'access') renderAccess();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll<HTMLButtonElement>('.side-nav button[data-pane]').forEach((b) => {
+  b.onclick = () => { const v = b.dataset.pane; showPane(isPane(v) ? v : 'topics'); };
+});
+$('#settings-back').onclick = () => showTab('brief');
+
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#settings' || location.hash === '#topics') { if (desktop.matches) showTab('settings'); }
+  else if (!$('#settings').hidden) showTab('brief');
+});
+// A window made narrower while Settings is open (or a phone turned) leaves the page.
+desktop.addEventListener('change', () => { if (!desktop.matches && !$('#settings').hidden) showTab('brief'); });
 
 // ---- Loading ------------------------------------------------------------------
 
@@ -347,7 +399,7 @@ async function runAll(): Promise<void> {
   const bar = $('#progress');
   const fill = $('div', bar);
   const label = $('span', bar);
-  topicsDlg.close(); btn.disabled = true; bar.hidden = false;
+  btn.disabled = true; bar.hidden = false;
   const call = async (query: string): Promise<PhaseReport> => {
     const r = await fetch(`/api/run?${query}`, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
     if (r.status === 401) { setToken(''); throw new Error('wrong token'); }
@@ -384,7 +436,7 @@ $('#refresh').onclick = () => { void runAll(); };
 
 type Theme = 'system' | 'light' | 'dark';
 const THEME_KEY = 'instanews.theme';
-const THEME_COLOR = { light: '#faf9f7', dark: '#121513' };
+const THEME_COLOR = { light: '#ffffff', dark: '#0a0a0a' };
 const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
 const metaDefaults = metas.map((m) => m.content);
 function savedTheme(): Theme {
@@ -406,8 +458,6 @@ applyTheme(savedTheme());
 
 // ---- Topics editor ------------------------------------------------------------
 
-const topicsDlg = $<HTMLDialogElement>('#topics');
-
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', props: Partial<HTMLElementTagNameMap[K]> = {}): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -427,7 +477,7 @@ function textInput(name: string, value: string, placeholder: string, max?: numbe
   return i;
 }
 
-/** A tap-to-confirm remove button for a row. */
+/** A remove button for a row. */
 function removeButton(label: string, row: HTMLElement): HTMLButtonElement {
   const b = el('button', 'row-x', { type: 'button', textContent: '✕' });
   b.setAttribute('aria-label', label);
@@ -452,13 +502,16 @@ function feedRow(name: string, address: string): HTMLElement {
   url.type = 'url'; url.inputMode = 'url';
   const nm = textInput('feed-name', name, 'Name (filled in for you)', 40);
   url.onchange = () => { void fillFeedName(url, nm); };
-  row.append(url, nm, removeButton('Remove feed', row));
+  row.append(nm, url, removeButton('Remove feed', row));
   return row;
 }
 
-function aliasChip(text: string): HTMLElement {
+/** One Watch list phrase. An entry saved earlier with other aliases keeps them (shown on hover) until it is removed. */
+function aliasChip(text: string, aliases: string[] = [text]): HTMLElement {
   const c = el('span', 'alias', { textContent: text });
   c.dataset.v = text;
+  c.dataset.a = JSON.stringify(aliases);
+  if (aliases.length !== 1 || aliases[0] !== text) c.title = `Also matches: ${aliases.join(', ')}`;
   const x = el('button', '', { type: 'button', textContent: '✕' });
   x.setAttribute('aria-label', `Remove ${text}`);
   x.onclick = () => c.remove();
@@ -466,68 +519,115 @@ function aliasChip(text: string): HTMLElement {
   return c;
 }
 
-function watchRow(name: string, aliases: string[]): HTMLElement {
-  const row = el('div', 'watch-row');
-  const nm = textInput('watch-name', name, 'Name, e.g. Render', 40);
-  const chips = el('div', 'chips');
-  chips.append(...aliases.map(aliasChip));
-  const add = textInput('watch-alias', '', 'Add a phrase, then Enter');
+/** The Watch list as one box of phrases: type a word, then comma or Enter (or leave the box) and it becomes a phrase. */
+function watchBox(entries: { name: string; aliases: string[] }[]): HTMLElement {
+  const box = el('div', 'watch-box');
+  const add = textInput('watch-alias', '', 'Type a word, then comma or Enter', 40);
   add.enterKeyHint = 'done';
-  const commit = (): void => {
-    for (const part of add.value.split(',')) if (part.trim()) chips.append(aliasChip(part.trim()));
-    add.value = '';
+  box.append(...entries.map((w) => aliasChip(w.name, w.aliases)), add);
+  const commit = (keepLast = false): void => {
+    const parts = add.value.split(',');
+    const rest = keepLast ? (parts.pop() ?? '') : '';
+    const have = new Set([...box.querySelectorAll<HTMLElement>('.alias')].map((c) => (c.dataset.v ?? '').toLowerCase()));
+    for (const part of parts) {
+      const v = part.trim();
+      if (v && !have.has(v.toLowerCase())) { add.before(aliasChip(v)); have.add(v.toLowerCase()); }
+    }
+    add.value = rest;
   };
-  add.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } };
-  add.onblur = commit;
-  row.append(nm, removeButton('Remove watch entry', row), chips, add);
-  return row;
+  add.oninput = () => { if (add.value.includes(',')) commit(true); };
+  add.onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    else if (e.key === 'Backspace' && !add.value) add.previousElementSibling?.remove();
+  };
+  add.onblur = () => commit();
+  box.onclick = (e) => { if (e.target === box) add.focus(); };
+  return box;
+}
+
+const ICONS = {
+  plus: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+};
+
+/** A small round icon button; the label is for screen readers and the hover tip. */
+function iconButton(icon: keyof typeof ICONS, label: string, cls = ''): HTMLButtonElement {
+  const b = el('button', `icon-action ${cls}`.trim(), { type: 'button', title: label });
+  b.innerHTML = ICONS[icon];
+  b.setAttribute('aria-label', label);
+  return b;
 }
 
 function topicBlock(t: TopicConfig | null): HTMLElement {
-  const box = document.createElement('div');
+  // One row per Topic: the title always shows, the details open on click (a new Topic starts open).
+  const box = document.createElement('details');
   box.className = 'topic-edit';
+  box.open = !t;
   if (t) box.dataset.id = String(t.id);
+  const head = el('summary');
+  const title = el('span', 'topic-name', { textContent: t?.name || 'New topic' });
+  const meta = el('span', 'topic-meta', {
+    textContent: t ? `${t.sources.length} feed${t.sources.length === 1 ? '' : 's'} · ${t.watch.length} watched${t.sources.some((x) => x.fail_streak >= 3) ? ' · ⚠ failing feed' : ''}` : '',
+  });
+  head.append(title, meta);
+  const body = el('div', 'topic-body');
+  box.append(head, body);
   const name = document.createElement('input');
   name.name = 'name'; name.value = t?.name ?? ''; name.maxLength = 40; name.placeholder = 'Topic name, e.g. AI';
+  name.oninput = () => { title.textContent = name.value.trim() || 'New topic'; };
   const focus = document.createElement('input');
   focus.name = 'focus'; focus.value = t?.focus ?? ''; focus.maxLength = 200;
   focus.placeholder = 'What matters to you in this Topic?';
   const feeds = el('div', 'rows');
   feeds.append(...(t?.sources ?? []).filter((x) => x.kind === 'rss').map((x) => feedRow(x.name, x.url)));
-  const addFeed = el('button', 'btn-ghost', { type: 'button', textContent: 'Add feed' });
-  addFeed.onclick = () => { const r = feedRow('', ''); feeds.append(r); $<HTMLInputElement>('input', r).focus(); };
-  const watch = el('div', 'rows');
-  watch.append(...(t?.watch ?? []).map((w) => watchRow(w.name, w.aliases)));
-  const addWatch = el('button', 'btn-ghost', { type: 'button', textContent: 'Add watch entry' });
-  addWatch.onclick = () => { const r = watchRow('', []); watch.append(r); $<HTMLInputElement>('input', r).focus(); };
-  const section = (label: string, rows: HTMLElement, add: HTMLElement): HTMLElement => {
+  const addFeed = iconButton('plus', 'Add feed', 'accent');
+  addFeed.onclick = () => { const r = feedRow('', ''); feeds.append(r); $<HTMLInputElement>('[name="feed-url"]', r).focus(); };
+  const watch = watchBox(t?.watch ?? []);
+  const section = (label: string, action: HTMLElement | null, ...parts: HTMLElement[]): HTMLElement => {
     const sec = el('div', 'section');
-    sec.append(el('span', 'section-label', { textContent: label }), rows, add);
+    const head = el('div', 'section-head');
+    head.append(el('span', 'section-label', { textContent: label }));
+    if (action) head.append(action);
+    sec.append(head, ...parts);
     return sec;
   };
-  box.append(field('Topic', name), field('Focus', focus), section('Feeds', feeds, addFeed), section('Watch list', watch, addWatch));
+  body.append(field('Topic', name), field('Focus', focus), section('Feeds', addFeed, feeds), section('Watch list', null, watch));
   if (t?.sources.some((x) => x.kind === 'cisa')) {
     const note = document.createElement('p');
     note.className = 'note'; note.textContent = 'CISA exploited vulnerabilities are always included.';
-    box.append(note);
+    body.append(note);
   }
   for (const x of (t?.sources ?? []).filter((y) => y.fail_streak >= 3)) {
     const warn = document.createElement('p');
     warn.className = 'note warn';
     warn.textContent = `⚠ ${x.name} failed ${x.fail_streak} mornings in a row.`;
-    box.append(warn);
+    body.append(warn);
   }
-  const remove = document.createElement('button');
-  remove.type = 'button'; remove.className = 'btn-ghost'; remove.textContent = 'Remove topic';
+  // Removing a Topic takes two clicks: the trash icon turns red and asks again.
+  const remove = iconButton('trash', 'Remove topic', 'remove');
   let armed = 0;
-  remove.onclick = () => {
+  remove.onclick = (e) => {
+    e.preventDefault(); e.stopPropagation(); // a click here must not open or close the row
     if (armed) { window.clearTimeout(armed); box.remove(); return; }
-    remove.textContent = 'Tap again to remove';
     remove.classList.add('danger');
-    armed = window.setTimeout(() => { armed = 0; remove.textContent = 'Remove topic'; remove.classList.remove('danger'); }, 3000);
+    remove.title = 'Click again to remove this topic';
+    remove.setAttribute('aria-label', remove.title);
+    armed = window.setTimeout(() => {
+      armed = 0; remove.classList.remove('danger');
+      remove.title = 'Remove topic'; remove.setAttribute('aria-label', 'Remove topic');
+    }, 3000);
   };
-  box.append(remove);
+  head.append(remove);
   return box;
+}
+
+function keptAliases(chip: HTMLElement): string[] {
+  const name = chip.dataset.v ?? '';
+  try {
+    const list: unknown = JSON.parse(chip.dataset.a ?? '[]');
+    const names = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+    return names.length ? names : [name];
+  } catch { return [name]; }
 }
 
 function readTopics(): TopicDraft[] {
@@ -539,39 +639,125 @@ function readTopics(): TopicDraft[] {
       name: value('name'),
       focus: value('focus'),
       sources: rows('.feed-row').map((r) => ({ name: value('feed-name', r), url: value('feed-url', r) })).filter((x) => x.url),
-      watch: rows('.watch-row').map((r) => ({
-        name: value('watch-name', r),
-        aliases: [...r.querySelectorAll<HTMLElement>('.alias')].map((a) => a.dataset.v ?? '').filter(Boolean),
-      })).filter((w) => w.name),
+      watch: [...box.querySelectorAll<HTMLElement>('.alias')].map((c) => ({ name: c.dataset.v ?? '', aliases: keptAliases(c) })).filter((w) => w.name),
     };
   });
 }
 
-async function openTopics(): Promise<void> {
+// ---- Unsaved changes -----------------------------------------------------------
+
+let savedSnapshot = '[]';
+const snapshot = (): string => JSON.stringify(readTopics());
+const isDirty = (): boolean => snapshot() !== savedSnapshot;
+/** Discard works only while there is something to discard; a note and a dot on the sidebar show unsaved edits. Save stays enabled and says so when there is nothing to save. */
+function refreshDirty(): void {
+  const dirty = isDirty();
+  $<HTMLButtonElement>('#topics-cancel').disabled = !dirty;
+  $('#topics-dirty').hidden = !dirty;
+  $('.side-nav [data-pane="topics"]').classList.toggle('dirty', dirty);
+}
+window.addEventListener('beforeunload', (e) => { if (isDirty()) e.preventDefault(); });
+
+/** Fills the Topics page with the saved Topics (this drops edits that were not saved). */
+async function loadSettings(): Promise<void> {
   try {
     const { topics } = await getJSON<TopicsReply>('/api/topics');
     state.topics = topics;
     $('#topics-rows').replaceChildren(...topics.map((t) => topicBlock(t)));
     $('#topics-error').hidden = true;
-    topicsDlg.showModal();
+    savedSnapshot = snapshot();
+    refreshDirty();
   } catch (e) {
     toast('Could not load your topics: ' + errorMessage(e), 8000);
   }
 }
-$('#topics-btn').onclick = () => { void openTopics(); };
+new MutationObserver(refreshDirty).observe($('#topics-rows'), { childList: true, subtree: true });
+
 $('#topics-add').onclick = () => {
   const block = topicBlock(null);
   $('#topics-rows').append(block);
   block.scrollIntoView({ block: 'center' });
   $<HTMLInputElement>('[name="name"]', block).focus();
 };
-$('#topics-cancel').onclick = () => topicsDlg.close();
-$('#topics-close').onclick = () => topicsDlg.close();
+
+// Discarding takes two clicks: the button asks again before it throws edits away.
+const discardBtn = $<HTMLButtonElement>('#topics-cancel');
+let discardTimer = 0;
+function resetDiscard(): void {
+  window.clearTimeout(discardTimer); discardTimer = 0;
+  discardBtn.textContent = 'Discard changes'; discardBtn.classList.remove('danger');
+}
+discardBtn.onclick = () => {
+  if (discardTimer) { resetDiscard(); void loadSettings(); return; }
+  discardBtn.textContent = 'Click again to discard'; discardBtn.classList.add('danger');
+  discardTimer = window.setTimeout(resetDiscard, 3000);
+};
+
+// ---- Checking before Save ---------------------------------------------------------
+
+// These mirror the Worker's checks (src/topic-config.ts, src/watch.ts) so a mistake is shown on the field itself.
+const MAX_NAME = 40, MAX_FOCUS = 200, MAX_FEEDS = 12, MAX_PHRASES = 30;
+interface Problem { box: HTMLDetailsElement | null; input: HTMLElement | null; message: string }
+
+function firstProblem(): Problem | null {
+  const boxes = [...document.querySelectorAll<HTMLDetailsElement>('.topic-edit')];
+  if (!boxes.length) return { box: null, input: null, message: 'Add at least one topic.' };
+  const names = new Set<string>();
+  for (const box of boxes) {
+    const at = (box0: HTMLDetailsElement, input: HTMLElement | null, message: string): Problem => ({ box: box0, input, message });
+    const nameInput = $<HTMLInputElement>('[name="name"]', box);
+    const name = nameInput.value.trim();
+    if (!name || name.length > MAX_NAME) return at(box, nameInput, `Give this topic a name of 1-${MAX_NAME} characters.`);
+    if (names.has(name.toLowerCase())) return at(box, nameInput, `Another topic is already called ${name}.`);
+    names.add(name.toLowerCase());
+    const focus = $<HTMLInputElement>('[name="focus"]', box);
+    if (focus.value.trim().length > MAX_FOCUS) return at(box, focus, `Keep the focus under ${MAX_FOCUS} characters.`);
+    const rows = [...box.querySelectorAll<HTMLElement>('.feed-row')].filter((r) => $<HTMLInputElement>('[name="feed-url"]', r).value.trim());
+    if (rows.length > MAX_FEEDS) return at(box, box.querySelector('.section-head .icon-action'), `At most ${MAX_FEEDS} feeds in one topic.`);
+    for (const r of rows) {
+      const url = $<HTMLInputElement>('[name="feed-url"]', r);
+      const feedName = $<HTMLInputElement>('[name="feed-name"]', r);
+      let ok = true;
+      try { ok = /^https?:$/.test(new URL(url.value.trim()).protocol); } catch { ok = false; }
+      if (!ok) return at(box, url, 'This is not a web address. Start it with https://');
+      const n = feedName.value.trim();
+      if (n.length > MAX_NAME || n.includes(',')) return at(box, feedName, `A feed name is 1-${MAX_NAME} characters without commas.`);
+    }
+    if (!box.dataset.id && !rows.length) return at(box, box.querySelector('.section-head .icon-action'), `Add at least one feed to ${name}.`);
+    const phrases = [...box.querySelectorAll<HTMLElement>('.alias')];
+    if (phrases.length > MAX_PHRASES) return at(box, $('.watch-box input', box), `At most ${MAX_PHRASES} phrases in a watch list.`);
+    const long = phrases.find((c) => (c.dataset.v ?? '').length > MAX_NAME);
+    if (long) return at(box, $('.watch-box input', box), `A phrase is longer than ${MAX_NAME} characters: ${long.dataset.v ?? ''}`);
+  }
+  return null;
+}
+
+function clearProblems(): void {
+  document.querySelectorAll('.invalid').forEach((x) => { x.classList.remove('invalid'); x.removeAttribute('aria-invalid'); });
+  document.querySelectorAll('.has-error').forEach((x) => x.classList.remove('has-error'));
+  $('#topics-error').hidden = true;
+}
+/** Opens the Topic with the mistake, marks the field, scrolls to it and says what is wrong. */
+function showProblem(p: Problem): void {
+  const err = $('#topics-error');
+  err.textContent = p.message; err.hidden = false;
+  if (p.box) { p.box.open = true; p.box.classList.add('has-error'); }
+  if (p.input) {
+    p.input.classList.add('invalid'); p.input.setAttribute('aria-invalid', 'true');
+    p.input.scrollIntoView({ block: 'center' });
+    p.input.focus();
+  }
+}
+$('#topics-form').addEventListener('input', () => { clearProblems(); refreshDirty(); });
+
+// ---- Saving ---------------------------------------------------------------------
 
 $<HTMLFormElement>('#topics-form').onsubmit = async (e) => {
   e.preventDefault();
-  const err = $('#topics-error');
-  const fail = (msg: string): void => { err.textContent = msg; err.hidden = false; };
+  clearProblems();
+  if (!isDirty()) { toast('Nothing to save: no changes yet.', 3000); return; }
+  const problem = firstProblem();
+  if (problem) return showProblem(problem);
   const token = await ensureToken();
   if (!token) return;
   const body: TopicsSaveRequest = { topics: readTopics() };
@@ -581,12 +767,45 @@ $<HTMLFormElement>('#topics-form').onsubmit = async (e) => {
     body: JSON.stringify(body),
   });
   const j = (await r.json().catch(() => ({}))) as Partial<ApiError>;
-  if (r.status === 401) { setToken(''); return fail('Wrong admin token. Try again.'); }
-  if (!r.ok) return fail(j.error || `HTTP ${r.status}`);
+  if (r.status === 401) { setToken(''); goToAccess('That token was not accepted. Type it again; your changes are still waiting.'); return; }
+  if (!r.ok) return showProblem({ box: null, input: null, message: j.error || `HTTP ${r.status}` });
   setToken(token);
-  topicsDlg.close();
-  await load(state.day);
+  toast('Saved');
+  await Promise.all([load(state.day), loadSettings()]);
 };
 
+// ---- Access (the admin token) ---------------------------------------------------------
+
+function renderAccess(): void {
+  const has = !!getToken();
+  $('#access-status').textContent = has ? 'A token is saved in this browser.' : 'No token saved yet.';
+  $('#access-clear').hidden = !has;
+}
+function goToAccess(message: string): void {
+  showPane('access');
+  const err = $('#access-error');
+  err.textContent = message; err.hidden = false;
+  $<HTMLInputElement>('#access-input').focus();
+}
+$<HTMLFormElement>('#access-form').onsubmit = (e) => {
+  e.preventDefault();
+  const input = $<HTMLInputElement>('#access-input');
+  const v = input.value.trim();
+  const err = $('#access-error');
+  if (!v) { err.textContent = 'Type the token first.'; err.hidden = false; input.focus(); return; }
+  setToken(v); input.value = ''; err.hidden = true;
+  renderAccess();
+  toast(isDirty() ? 'Token saved. Your changes are waiting under Topics.' : 'Token saved.');
+};
+$('#access-show').onclick = () => {
+  const input = $<HTMLInputElement>('#access-input');
+  const btn = $('#access-show');
+  const reveal = input.type === 'password';
+  input.type = reveal ? 'text' : 'password';
+  btn.textContent = reveal ? 'Hide' : 'Show';
+  btn.setAttribute('aria-pressed', String(reveal));
+};
+$('#access-clear').onclick = () => { setToken(''); renderAccess(); };
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* offline support is optional */ });
-void load().then(() => { if (location.hash === '#topics') void openTopics(); });
+void load().then(() => { if (desktop.matches && (location.hash === '#settings' || location.hash === '#topics')) showTab('settings'); });

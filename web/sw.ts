@@ -4,9 +4,9 @@
 // The "webworker" lib types `self` as a generic worker scope; this file runs as a service worker.
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
-const CACHE = 'instanews-v7';
+const CACHE = 'instanews-v8';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/icon.svg', '/manifest.webmanifest',
-  '/fonts/montserrat-latin-wght-normal.woff2'];
+  '/fonts/inter-latin-wght-normal.woff2'];
 
 const remember = (request: Request, res: Response): void => {
   if (res.ok) {

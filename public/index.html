@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>InstaNews</title>
   <meta name="description" content="Morning news brief">
-  <meta name="theme-color" content="#121513" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#faf9f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-192.png">
@@ -35,6 +35,74 @@
       <div class="filters" id="filters" role="group" aria-label="Filter"></div>
       <ul id="list" class="list"></ul>
     </section>
+    <section id="settings" class="panel settings" hidden aria-label="Settings">
+      <aside class="side">
+        <div class="side-brand"><img src="/icon.svg" alt="" width="28" height="28"><span>InstaNews</span></div>
+        <button type="button" id="settings-back" class="side-back">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          Back to Brief
+        </button>
+        <nav class="side-nav" aria-label="Settings">
+          <p class="side-label">Settings</p>
+          <button type="button" data-pane="topics" aria-current="page">Topics</button>
+          <button type="button" data-pane="appearance">Appearance</button>
+          <button type="button" data-pane="fetch">Fetch news</button>
+          <button type="button" data-pane="access">Access</button>
+        </nav>
+      </aside>
+
+      <div class="pane" id="pane-topics">
+        <h2 class="page-title">Topics</h2>
+        <p class="hint lead">Each Topic has its own feeds and Watch list. Paste a feed address and its name fills in. A Watch list entry matches whole words, ignoring case; use <code>render.com</code> rather than <code>render</code>.</p>
+        <form id="topics-form" novalidate>
+          <div id="topics-rows"></div>
+          <div class="sheet-foot">
+            <div class="foot-msg">
+              <p id="topics-error" class="error" role="alert" hidden></p>
+              <span id="topics-dirty" class="dirty-note" hidden>Unsaved changes</span>
+            </div>
+            <div class="dialog-actions">
+              <button type="button" id="topics-add" class="btn-ghost">Add topic</button>
+              <button type="button" id="topics-cancel" class="btn-ghost" disabled>Discard changes</button>
+              <button type="submit" id="topics-save" class="btn">Save</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="pane" id="pane-appearance" hidden>
+        <h2 class="page-title">Appearance</h2>
+        <h3 class="pane-label">Color scheme</h3>
+        <div class="swatches" id="theme" role="radiogroup" aria-label="Color scheme">
+          <button type="button" role="radio" data-theme="system"><span class="sw sw-system"></span>System</button>
+          <button type="button" role="radio" data-theme="light"><span class="sw sw-light"></span>Light</button>
+          <button type="button" role="radio" data-theme="dark"><span class="sw sw-dark"></span>Dark</button>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-fetch" hidden>
+        <h2 class="page-title">Fetch news</h2>
+        <p class="hint lead">Collects every feed and writes a new Brief. This is the same run that happens each morning.</p>
+        <button type="button" id="refresh" class="btn">Fetch news now</button>
+      </div>
+      <div class="pane" id="pane-access" hidden>
+        <h2 class="page-title">Access</h2>
+        <p class="hint lead">Saving Topics and fetching news need the token you set with <code>wrangler secret put ADMIN_TOKEN</code>. Type it once; it is kept in this browser only.</p>
+        <form id="access-form" class="access" autocomplete="on">
+          <label class="field" for="access-input">Admin token</label>
+          <div class="pw">
+            <input id="access-input" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <button type="button" id="access-show" class="btn-ghost" aria-pressed="false">Show</button>
+          </div>
+          <p id="access-status" class="hint" role="status"></p>
+          <p id="access-error" class="error" role="alert" hidden></p>
+          <div class="dialog-actions start">
+            <button type="submit" class="btn">Save token</button>
+            <button type="button" id="access-clear" class="btn-ghost">Remove token</button>
+          </div>
+        </form>
+      </div>
+    </section>
   </main>
 
   <footer id="status" class="status" role="status"></footer>
@@ -49,47 +117,17 @@
       <span>News</span>
       <span id="count" class="pill"></span>
     </button>
-    <button id="topics-btn" aria-haspopup="dialog">
+    <button data-tab="settings">
       <span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span>
       <span>Settings</span>
     </button>
   </nav>
 
-  <dialog id="topics" class="sheet" aria-labelledby="topics-heading">
-    <form id="topics-form">
-      <div class="sheet-head">
-        <h2 id="topics-heading">Settings</h2>
-        <button type="button" id="topics-close" class="icon-btn" aria-label="Close">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
-      </div>
-      <p class="hint">Each Topic has its own feeds and Watch list. Paste a feed address and its name fills in. A Watch list entry matches whole words, ignoring case; use <code>render.com</code> rather than <code>render</code>.</p>
-      <div class="seg" id="theme" role="radiogroup" aria-label="Appearance">
-        <button type="button" role="radio" data-theme="system">System</button>
-        <button type="button" role="radio" data-theme="light">Light</button>
-        <button type="button" role="radio" data-theme="dark">Dark</button>
-      </div>
-      <div class="fetch-row">
-        <button type="button" id="refresh" class="btn-ghost">Fetch news now</button>
-        <span class="hint">Collects every feed and writes a new Brief.</span>
-      </div>
-      <div id="topics-rows"></div>
-      <div class="sheet-foot">
-        <p id="topics-error" class="error" role="alert" hidden></p>
-        <div class="dialog-actions">
-          <button type="button" id="topics-add" class="btn-ghost">Add topic</button>
-          <button type="button" id="topics-cancel" class="btn-ghost">Cancel</button>
-          <button type="submit" class="btn">Save</button>
-        </div>
-      </div>
-    </form>
-  </dialog>
-
   <dialog id="token-dlg" aria-labelledby="token-heading">
     <form id="token-form">
       <h2 id="token-heading">Admin token</h2>
       <p class="hint">Refreshing the news and editing Topics need the token you set with
-        <code>wrangler secret put ADMIN_TOKEN</code>. Type it once; this phone remembers it.</p>
+        <code>wrangler secret put ADMIN_TOKEN</code>. Type it once; this device remembers it.</p>
       <label class="field" for="token-input">Token</label>
       <div class="pw">
         <input id="token-input" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
