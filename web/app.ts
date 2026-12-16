@@ -436,7 +436,7 @@ $('#refresh').onclick = () => { void runAll(); };
 
 type Theme = 'system' | 'light' | 'dark';
 const THEME_KEY = 'instanews.theme';
-const THEME_COLOR = { light: '#ffffff', dark: '#0a0a0a' };
+const THEME_COLOR = { light: '#ffffff', dark: '#0c0c09' };
 const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
 const metaDefaults = metas.map((m) => m.content);
 function savedTheme(): Theme {
