@@ -479,7 +479,7 @@ function feedRow(name: string, address: string): HTMLElement {
   url.type = 'url'; url.inputMode = 'url';
   const nm = textInput('feed-name', name, 'Name (filled in for you)', 40);
   url.onchange = () => { void fillFeedName(url, nm); };
-  row.append(url, nm, removeButton('Remove feed', row));
+  row.append(nm, url, removeButton('Remove feed', row));
   return row;
 }
 
@@ -533,7 +533,7 @@ function topicBlock(t: TopicConfig | null): HTMLElement {
   const feeds = el('div', 'rows');
   feeds.append(...(t?.sources ?? []).filter((x) => x.kind === 'rss').map((x) => feedRow(x.name, x.url)));
   const addFeed = el('button', 'btn-ghost', { type: 'button', textContent: 'Add feed' });
-  addFeed.onclick = () => { const r = feedRow('', ''); feeds.append(r); $<HTMLInputElement>('input', r).focus(); };
+  addFeed.onclick = () => { const r = feedRow('', ''); feeds.append(r); $<HTMLInputElement>('[name="feed-url"]', r).focus(); };
   const watch = el('div', 'rows');
   watch.append(...(t?.watch ?? []).map((w) => watchRow(w.name, w.aliases)));
   const addWatch = el('button', 'btn-ghost', { type: 'button', textContent: 'Add watch entry' });

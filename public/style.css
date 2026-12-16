@@ -195,7 +195,7 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 600; }
 /* Topics */
 .status-line { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: var(--med-soft); color: var(--med); }
 .also { color: var(--muted); font-size: 12px; }
-.topic-edit { background: var(--card); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 12px; }
+.topic-edit { --fs: clamp(13px, .4vw + 9px, 15px); container-type: inline-size; background: var(--card); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 12px; }
 .topic-body { display: grid; gap: 8px; padding: 0 14px 14px; }
 .topic-edit > summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
 .topic-edit > summary::-webkit-details-marker { display: none; }
@@ -204,8 +204,8 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .topic-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topic-meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .topic-edit input, .topic-edit textarea { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; color: inherit;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 16px; }
-.topic-edit input { min-height: 44px; }
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: var(--fs); }
+.topic-edit input { min-height: 40px; }
 .topic-edit textarea { min-height: 96px; line-height: 1.4; }
 .topic-edit label { display: grid; gap: 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .topic-edit .note { font-size: 12px; color: var(--muted); margin: 0; }
@@ -275,4 +275,25 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 600; }
   body:has(#settings:not([hidden])) .status { display: none; }
   body:has(#settings:not([hidden])) .top { margin-left: var(--side-w); padding-top: 0; }
   body:has(#settings:not([hidden])) main { max-width: none; margin-left: var(--side-w); padding: 24px 56px 40px; }
+}
+
+/* Topic editor: feeds and Watch list read as plain text; a box appears on hover or focus. */
+.topic-edit .feed-row, .topic-edit .watch-row { gap: 0 8px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; align-items: center; }
+.topic-edit .feed-row input, .topic-edit .watch-row input {
+  min-height: 28px; padding: 2px 8px; background: transparent; border-color: transparent; border-radius: 8px; text-overflow: ellipsis;
+}
+.topic-edit .feed-row input:hover, .topic-edit .feed-row input:focus,
+.topic-edit .watch-row input:hover, .topic-edit .watch-row input:focus { background: var(--bg); border-color: var(--line); }
+.topic-edit .feed-row input[name="feed-name"], .topic-edit .watch-row input[name="watch-name"] { font-size: calc(var(--fs) + 1px); font-weight: 600; }
+.topic-edit .feed-row input[name="feed-name"] { grid-column: 1; grid-row: 1; }
+.topic-edit .feed-row input[name="feed-url"] { grid-column: 1; grid-row: 2; font-size: calc(var(--fs) - 2px); color: var(--muted); }
+.topic-edit .feed-row .row-x { grid-column: 2; grid-row: 1 / 3; }
+.topic-edit .row-x { min-width: 32px; min-height: 32px; border-color: transparent; }
+.topic-edit .row-x:hover { border-color: var(--line); color: var(--crit); }
+.topic-edit .watch-row input[name="watch-alias"] { font-size: calc(var(--fs) - 1px); }
+
+/* A wide Topic lays Feeds and Watch list side by side. */
+@container (min-width: 760px) {
+  .topic-body { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
+  .topic-body > label, .topic-body > .note, .topic-body > button { grid-column: 1 / -1; }
 }
