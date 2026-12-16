@@ -483,9 +483,12 @@ function feedRow(name: string, address: string): HTMLElement {
   return row;
 }
 
-function aliasChip(text: string): HTMLElement {
+/** One Watch list phrase. An entry saved earlier with other aliases keeps them (shown on hover) until it is removed. */
+function aliasChip(text: string, aliases: string[] = [text]): HTMLElement {
   const c = el('span', 'alias', { textContent: text });
   c.dataset.v = text;
+  c.dataset.a = JSON.stringify(aliases);
+  if (aliases.length !== 1 || aliases[0] !== text) c.title = `Also matches: ${aliases.join(', ')}`;
   const x = el('button', '', { type: 'button', textContent: '✕' });
   x.setAttribute('aria-label', `Remove ${text}`);
   x.onclick = () => c.remove();
@@ -493,21 +496,43 @@ function aliasChip(text: string): HTMLElement {
   return c;
 }
 
-function watchRow(name: string, aliases: string[]): HTMLElement {
-  const row = el('div', 'watch-row');
-  const nm = textInput('watch-name', name, 'Name, e.g. Render', 40);
-  const chips = el('div', 'chips');
-  chips.append(...aliases.map(aliasChip));
-  const add = textInput('watch-alias', '', 'Add a phrase, then Enter');
+/** The Watch list as one box of phrases: type a word, then comma or Enter (or leave the box) and it becomes a phrase. */
+function watchBox(entries: { name: string; aliases: string[] }[]): HTMLElement {
+  const box = el('div', 'watch-box');
+  const add = textInput('watch-alias', '', 'Type a word, then comma or Enter', 40);
   add.enterKeyHint = 'done';
-  const commit = (): void => {
-    for (const part of add.value.split(',')) if (part.trim()) chips.append(aliasChip(part.trim()));
-    add.value = '';
+  box.append(...entries.map((w) => aliasChip(w.name, w.aliases)), add);
+  const commit = (keepLast = false): void => {
+    const parts = add.value.split(',');
+    const rest = keepLast ? (parts.pop() ?? '') : '';
+    const have = new Set([...box.querySelectorAll<HTMLElement>('.alias')].map((c) => (c.dataset.v ?? '').toLowerCase()));
+    for (const part of parts) {
+      const v = part.trim();
+      if (v && !have.has(v.toLowerCase())) { add.before(aliasChip(v)); have.add(v.toLowerCase()); }
+    }
+    add.value = rest;
   };
-  add.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } };
-  add.onblur = commit;
-  row.append(nm, removeButton('Remove watch entry', row), chips, add);
-  return row;
+  add.oninput = () => { if (add.value.includes(',')) commit(true); };
+  add.onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    else if (e.key === 'Backspace' && !add.value) add.previousElementSibling?.remove();
+  };
+  add.onblur = () => commit();
+  box.onclick = (e) => { if (e.target === box) add.focus(); };
+  return box;
+}
+
+const ICONS = {
+  plus: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+};
+
+/** A small round icon button; the label is for screen readers and the hover tip. */
+function iconButton(icon: keyof typeof ICONS, label: string, cls = ''): HTMLButtonElement {
+  const b = el('button', `icon-action ${cls}`.trim(), { type: 'button', title: label });
+  b.innerHTML = ICONS[icon];
+  b.setAttribute('aria-label', label);
+  return b;
 }
 
 function topicBlock(t: TopicConfig | null): HTMLElement {
@@ -532,18 +557,18 @@ function topicBlock(t: TopicConfig | null): HTMLElement {
   focus.placeholder = 'What matters to you in this Topic?';
   const feeds = el('div', 'rows');
   feeds.append(...(t?.sources ?? []).filter((x) => x.kind === 'rss').map((x) => feedRow(x.name, x.url)));
-  const addFeed = el('button', 'btn-ghost', { type: 'button', textContent: 'Add feed' });
+  const addFeed = iconButton('plus', 'Add feed', 'accent');
   addFeed.onclick = () => { const r = feedRow('', ''); feeds.append(r); $<HTMLInputElement>('[name="feed-url"]', r).focus(); };
-  const watch = el('div', 'rows');
-  watch.append(...(t?.watch ?? []).map((w) => watchRow(w.name, w.aliases)));
-  const addWatch = el('button', 'btn-ghost', { type: 'button', textContent: 'Add watch entry' });
-  addWatch.onclick = () => { const r = watchRow('', []); watch.append(r); $<HTMLInputElement>('input', r).focus(); };
-  const section = (label: string, rows: HTMLElement, add: HTMLElement): HTMLElement => {
+  const watch = watchBox(t?.watch ?? []);
+  const section = (label: string, action: HTMLElement | null, ...parts: HTMLElement[]): HTMLElement => {
     const sec = el('div', 'section');
-    sec.append(el('span', 'section-label', { textContent: label }), rows, add);
+    const head = el('div', 'section-head');
+    head.append(el('span', 'section-label', { textContent: label }));
+    if (action) head.append(action);
+    sec.append(head, ...parts);
     return sec;
   };
-  body.append(field('Topic', name), field('Focus', focus), section('Feeds', feeds, addFeed), section('Watch list', watch, addWatch));
+  body.append(field('Topic', name), field('Focus', focus), section('Feeds', addFeed, feeds), section('Watch list', null, watch));
   if (t?.sources.some((x) => x.kind === 'cisa')) {
     const note = document.createElement('p');
     note.className = 'note'; note.textContent = 'CISA exploited vulnerabilities are always included.';
@@ -555,17 +580,31 @@ function topicBlock(t: TopicConfig | null): HTMLElement {
     warn.textContent = `⚠ ${x.name} failed ${x.fail_streak} mornings in a row.`;
     body.append(warn);
   }
-  const remove = document.createElement('button');
-  remove.type = 'button'; remove.className = 'btn-ghost'; remove.textContent = 'Remove topic';
+  // Removing a Topic takes two clicks: the trash icon turns red and asks again.
+  const remove = iconButton('trash', 'Remove topic', 'remove');
   let armed = 0;
-  remove.onclick = () => {
+  remove.onclick = (e) => {
+    e.preventDefault(); e.stopPropagation(); // a click here must not open or close the row
     if (armed) { window.clearTimeout(armed); box.remove(); return; }
-    remove.textContent = 'Click again to remove';
     remove.classList.add('danger');
-    armed = window.setTimeout(() => { armed = 0; remove.textContent = 'Remove topic'; remove.classList.remove('danger'); }, 3000);
+    remove.title = 'Click again to remove this topic';
+    remove.setAttribute('aria-label', remove.title);
+    armed = window.setTimeout(() => {
+      armed = 0; remove.classList.remove('danger');
+      remove.title = 'Remove topic'; remove.setAttribute('aria-label', 'Remove topic');
+    }, 3000);
   };
-  body.append(remove);
+  head.append(remove);
   return box;
+}
+
+function keptAliases(chip: HTMLElement): string[] {
+  const name = chip.dataset.v ?? '';
+  try {
+    const list: unknown = JSON.parse(chip.dataset.a ?? '[]');
+    const names = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+    return names.length ? names : [name];
+  } catch { return [name]; }
 }
 
 function readTopics(): TopicDraft[] {
@@ -577,10 +616,7 @@ function readTopics(): TopicDraft[] {
       name: value('name'),
       focus: value('focus'),
       sources: rows('.feed-row').map((r) => ({ name: value('feed-name', r), url: value('feed-url', r) })).filter((x) => x.url),
-      watch: rows('.watch-row').map((r) => ({
-        name: value('watch-name', r),
-        aliases: [...r.querySelectorAll<HTMLElement>('.alias')].map((a) => a.dataset.v ?? '').filter(Boolean),
-      })).filter((w) => w.name),
+      watch: [...box.querySelectorAll<HTMLElement>('.alias')].map((c) => ({ name: c.dataset.v ?? '', aliases: keptAliases(c) })).filter((w) => w.name),
     };
   });
 }
