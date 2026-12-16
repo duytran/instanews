@@ -511,11 +511,22 @@ function watchRow(name: string, aliases: string[]): HTMLElement {
 }
 
 function topicBlock(t: TopicConfig | null): HTMLElement {
-  const box = document.createElement('div');
+  // One row per Topic: the title always shows, the details open on click (a new Topic starts open).
+  const box = document.createElement('details');
   box.className = 'topic-edit';
+  box.open = !t;
   if (t) box.dataset.id = String(t.id);
+  const head = el('summary');
+  const title = el('span', 'topic-name', { textContent: t?.name || 'New topic' });
+  const meta = el('span', 'topic-meta', {
+    textContent: t ? `${t.sources.length} feed${t.sources.length === 1 ? '' : 's'} · ${t.watch.length} watched${t.sources.some((x) => x.fail_streak >= 3) ? ' · ⚠ failing feed' : ''}` : '',
+  });
+  head.append(title, meta);
+  const body = el('div', 'topic-body');
+  box.append(head, body);
   const name = document.createElement('input');
   name.name = 'name'; name.value = t?.name ?? ''; name.maxLength = 40; name.placeholder = 'Topic name, e.g. AI';
+  name.oninput = () => { title.textContent = name.value.trim() || 'New topic'; };
   const focus = document.createElement('input');
   focus.name = 'focus'; focus.value = t?.focus ?? ''; focus.maxLength = 200;
   focus.placeholder = 'What matters to you in this Topic?';
@@ -532,17 +543,17 @@ function topicBlock(t: TopicConfig | null): HTMLElement {
     sec.append(el('span', 'section-label', { textContent: label }), rows, add);
     return sec;
   };
-  box.append(field('Topic', name), field('Focus', focus), section('Feeds', feeds, addFeed), section('Watch list', watch, addWatch));
+  body.append(field('Topic', name), field('Focus', focus), section('Feeds', feeds, addFeed), section('Watch list', watch, addWatch));
   if (t?.sources.some((x) => x.kind === 'cisa')) {
     const note = document.createElement('p');
     note.className = 'note'; note.textContent = 'CISA exploited vulnerabilities are always included.';
-    box.append(note);
+    body.append(note);
   }
   for (const x of (t?.sources ?? []).filter((y) => y.fail_streak >= 3)) {
     const warn = document.createElement('p');
     warn.className = 'note warn';
     warn.textContent = `⚠ ${x.name} failed ${x.fail_streak} mornings in a row.`;
-    box.append(warn);
+    body.append(warn);
   }
   const remove = document.createElement('button');
   remove.type = 'button'; remove.className = 'btn-ghost'; remove.textContent = 'Remove topic';
@@ -553,7 +564,7 @@ function topicBlock(t: TopicConfig | null): HTMLElement {
     remove.classList.add('danger');
     armed = window.setTimeout(() => { armed = 0; remove.textContent = 'Remove topic'; remove.classList.remove('danger'); }, 3000);
   };
-  box.append(remove);
+  body.append(remove);
   return box;
 }
 

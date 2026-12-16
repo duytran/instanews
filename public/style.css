@@ -195,7 +195,14 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 600; }
 /* Topics */
 .status-line { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: var(--med-soft); color: var(--med); }
 .also { color: var(--muted); font-size: 12px; }
-.topic-edit { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; display: grid; gap: 8px; }
+.topic-edit { background: var(--card); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 12px; }
+.topic-body { display: grid; gap: 8px; padding: 0 14px 14px; }
+.topic-edit > summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.topic-edit > summary::-webkit-details-marker { display: none; }
+.topic-edit > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin-left: 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.topic-edit[open] > summary::after { transform: rotate(-135deg); }
+.topic-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topic-meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .topic-edit input, .topic-edit textarea { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; color: inherit;
   background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 16px; }
 .topic-edit input { min-height: 44px; }
@@ -268,6 +275,4 @@ dialog h2 { margin: 0; font-size: 20px; font-weight: 600; }
   body:has(#settings:not([hidden])) .status { display: none; }
   body:has(#settings:not([hidden])) .top { margin-left: var(--side-w); padding-top: 0; }
   body:has(#settings:not([hidden])) main { max-width: none; margin-left: var(--side-w); padding: 24px 56px 40px; }
-  #topics-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; align-items: start; }
-  #topics-rows .topic-edit { margin-bottom: 0; }
 }
