@@ -8,6 +8,8 @@ releases are dated; user-visible changes go under **Unreleased** until they are 
 
 ### Changed
 
+- The whole app (Brief, News, Settings) now follows the shadcn/ui "neutral" style, written as plain CSS with no library: white or near-black surfaces, thin grey borders, small radius, a dark primary button, Inter instead of Montserrat (self-hosted, about 58 KB), and severity badges kept for story labels. Green is no longer the main colour.
+
 - **News empty state explains itself.** An empty News list says either "No stories yet" with a **Fetch news now** button, or "No stories match" with **Show everything** when a Topic or filter is chosen (it was only "Nothing here.").
 - **Bigger text and touch targets.** No text is smaller than 12 px (tab labels, chips, Brief card labels were 11 px), and the Topic chips, the Watch list / Urgent filters and **Share** are at least 44 px tall.
 - **Settings Save stays enabled.** It no longer greys out before an edit; clicking it with nothing changed says "Nothing to save: no changes yet." **Discard changes** still works only after an edit.
